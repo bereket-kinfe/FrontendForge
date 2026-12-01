@@ -40,6 +40,8 @@ export default function BuilderWorkspace(props) {
     setActiveSection,
     designSnapshot,
     restoreDesignSnapshot,
+    draftStatus,
+    clearSavedDraft,
     undo,
     redo,
     canUndo,
@@ -125,6 +127,24 @@ export default function BuilderWorkspace(props) {
           </section>
 
           <section className="forge-v3-builder" id="builder">
+            <div className="forge-builder-draft-status" role="status" aria-live="polite">
+              <div className="forge-builder-draft-copy">
+                <strong>Draft recovery</strong>
+                <span>
+                  {draftStatus === "loading" ? "Checking for a saved draft…" :
+                    draftStatus === "restored" ? "Your previous builder session was restored." :
+                    draftStatus === "saving" ? "Saving your latest changes…" :
+                    draftStatus === "saved" ? "All changes are saved in this browser." :
+                    draftStatus === "cleared" ? "The saved recovery copy was cleared." :
+                    draftStatus === "unavailable" ? "Browser storage is unavailable; this session cannot be recovered automatically." :
+                    "Your work will be saved automatically in this browser."}
+                </span>
+                <small>Autosaves after edits. Drafts stay on this browser and are not uploaded.</small>
+              </div>
+              <button type="button" onClick={clearSavedDraft} disabled={draftStatus === "loading" || draftStatus === "unavailable"}>
+                Clear saved draft
+              </button>
+            </div>
             <div className="forge-v3-section-head">
               <div>
                 <span className="forge-v3-eyebrow">CLIENT QUICK START · FUNCTIONAL BUILDER</span>

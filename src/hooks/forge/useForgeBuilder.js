@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushEditorHistory, undoEditorHistory, redoEditorHistory } from "@/lib/forge/editor-history.mjs";
 import { slugify as toSlug } from "@/lib/forge/slug.mjs";
 import { DEFAULT_SECTION_STYLES } from "@/lib/forge/editor-config.mjs";
+import { clearBuilderDraft, readBuilderDraft, writeBuilderDraft } from "@/lib/forge/builder-draft.mjs";
 import {
   starters,
   palettes,
@@ -45,11 +46,14 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftStatus, setDraftStatus] = useState("loading");
 
   const historyPastRef = useRef([]);
   const historyFutureRef = useRef([]);
   const [historyVersion, setHistoryVersion] = useState(0);
   const snapshotRef = useRef(null);
+  const draftSaveTimeoutRef = useRef(null);
   snapshotRef.current = {
     starter,
     paletteId,
@@ -60,7 +64,8 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
     sectionContent,
     sectionStyles,
     componentStyles,
-    catalogText
+    catalogText,
+    integrations
   };
 
   const recordHistory = useCallback(() => {
@@ -77,14 +82,15 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
   const applySnapshot = useCallback((snapshot) => {
     setStarter(snapshot.starter);
     setPaletteId(snapshot.paletteId);
-    setColors({ ...snapshot.colors });
-    setForm({ ...snapshot.form });
-    setSections([...snapshot.sections]);
-    setOrderedSections([...snapshot.orderedSections]);
+    setColors({ ...palettes[0].colors, ...(snapshot.colors || {}) });
+    setForm({ ...emptyForm, ...(snapshot.form || {}) });
+    setSections([...(snapshot.sections || defaultSections)]);
+    setOrderedSections([...(snapshot.orderedSections || snapshot.sections || defaultSections)]);
     setSectionContent(structuredClone(snapshot.sectionContent || {}));
     setSectionStyles(structuredClone(snapshot.sectionStyles || DEFAULT_SECTION_STYLES));
-    setComponentStylesState({ ...snapshot.componentStyles });
-    setCatalogTextState(snapshot.catalogText);
+    setComponentStylesState({ ...DEFAULT_COMPONENT_STYLES, ...(snapshot.componentStyles || {}) });
+    setCatalogTextState(typeof snapshot.catalogText === "string" ? snapshot.catalogText : catalogSamples.cafe);
+    setIntegrations(structuredClone(snapshot.integrations || createEmptyIntegrations()));
   }, []);
 
   const undo = useCallback(() => {
@@ -120,6 +126,92 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
     historyFutureRef.current = [];
     setHistoryVersion((version) => version + 1);
   }, [applySnapshot]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      setDraftStatus("unavailable");
+      setDraftReady(true);
+      return;
+    }
+
+    let draft = null;
+    let storageUnavailable = false;
+    try {
+      draft = readBuilderDraft(window.localStorage);
+    } catch {
+      storageUnavailable = true;
+    }
+
+    if (draft) {
+      applySnapshot(draft.snapshot);
+      setStep(draft.step);
+      setActiveSection(draft.activeSection);
+      setDraftStatus("restored");
+    } else {
+      setDraftStatus(storageUnavailable ? "unavailable" : "ready");
+    }
+    setDraftReady(true);
+  }, [applySnapshot]);
+
+  useEffect(() => {
+    if (!draftReady || typeof window === "undefined") return undefined;
+
+    setDraftStatus("saving");
+    const timeout = window.setTimeout(() => {
+      let saved = false;
+      try {
+        saved = writeBuilderDraft(window.localStorage, {
+          snapshot: snapshotRef.current,
+          step,
+          activeSection
+        });
+      } catch {
+        saved = false;
+      }
+      draftSaveTimeoutRef.current = null;
+      setDraftStatus(saved ? "saved" : "unavailable");
+    }, 450);
+    draftSaveTimeoutRef.current = timeout;
+
+    return () => {
+      window.clearTimeout(timeout);
+      if (draftSaveTimeoutRef.current === timeout) draftSaveTimeoutRef.current = null;
+    };
+  }, [
+    draftReady,
+    starter,
+    paletteId,
+    colors,
+    form,
+    sections,
+    orderedSections,
+    sectionContent,
+    sectionStyles,
+    componentStyles,
+    catalogText,
+    integrations,
+    step,
+    activeSection
+  ]);
+
+  const clearSavedDraft = useCallback(() => {
+    if (typeof window === "undefined") {
+      setDraftStatus("unavailable");
+      return false;
+    }
+    if (draftSaveTimeoutRef.current !== null) {
+      window.clearTimeout(draftSaveTimeoutRef.current);
+      draftSaveTimeoutRef.current = null;
+    }
+    let cleared = false;
+    try {
+      cleared = clearBuilderDraft(window.localStorage);
+    } catch {
+      cleared = false;
+    }
+    setDraftStatus(cleared ? "cleared" : "unavailable");
+    return cleared;
+  }, []);
 
   const updateSectionContent = useCallback((sectionId, field, value) => {
     if (!sectionId || !["eyebrow", "heading", "body", "secondaryBody"].includes(field)) return;
@@ -248,11 +340,13 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
   }, [orderedSections, recordHistory]);
 
   const updateIntegration = useCallback((id, key, value) => {
+    if (!integrations[id] || integrations[id][key] === value) return;
+    recordHistory();
     setIntegrations((current) => {
       if (!current[id]) return current;
       return { ...current, [id]: { ...current[id], [key]: value } };
     });
-  }, []);
+  }, [integrations, recordHistory]);
 
   const createClientProject = useCallback(async () => {
     setBusy(true);
@@ -333,6 +427,8 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
     canRedo: historyFutureRef.current.length > 0,
     historyVersion,
     designSnapshot: snapshotRef.current,
+    draftStatus,
+    clearSavedDraft,
     restoreDesignSnapshot,
     integrations,
     result,

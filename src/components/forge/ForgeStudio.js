@@ -90,6 +90,8 @@ export default function ForgeStudio() {
     updateSectionStyle,
     designSnapshot,
     restoreDesignSnapshot,
+    draftStatus,
+    clearSavedDraft,
     updateIntegration,
     createClientProject
   } = builderState;
@@ -271,6 +273,8 @@ export default function ForgeStudio() {
             updateSectionStyle={updateSectionStyle}
             designSnapshot={designSnapshot}
             restoreDesignSnapshot={restoreDesignSnapshot}
+            draftStatus={draftStatus}
+            clearSavedDraft={clearSavedDraft}
             undo={undo}
             redo={redo}
             canUndo={canUndo}

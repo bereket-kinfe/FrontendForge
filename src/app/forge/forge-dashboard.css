@@ -306,3 +306,15 @@
 .forge-actual-preview-toolbar-meta>a{color:#fff;text-decoration:none;border:1px solid #61708c;border-radius:7px;padding:8px 11px;font-size:9px;font-weight:700}
 .forge-actual-preview-toolbar-meta>a:hover{background:#263b5b;border-color:#91a8cb}
 @media(max-width:700px){.forge-actual-preview-toolbar{align-items:flex-start;flex-direction:column}.forge-actual-preview-toolbar-meta{width:100%;justify-content:space-between}.forge-actual-preview-toolbar-meta>a{margin-left:auto}}
+
+
+/* Local builder draft recovery */
+.forge-builder-draft-status{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 22px;padding:14px 16px;border:1px solid #dbe4f0;border-radius:12px;background:linear-gradient(110deg,#f8fbff,#f2f6fc);color:#23334c}
+.forge-builder-draft-copy{display:grid;gap:4px;min-width:0}
+.forge-builder-draft-copy strong{font-size:12px;font-weight:850;letter-spacing:-.01em}
+.forge-builder-draft-copy span{font-size:11px;color:#42536c;line-height:1.5}
+.forge-builder-draft-copy small{font-size:9px;color:#708099;line-height:1.45}
+.forge-builder-draft-status>button{flex:0 0 auto;min-height:34px;padding:8px 11px;border:1px solid #cbd6e5;border-radius:8px;background:#fff;color:#42536c;font-size:10px;font-weight:750;cursor:pointer}
+.forge-builder-draft-status>button:hover:not(:disabled){border-color:#8198b9;background:#edf3fb;color:#213651}
+.forge-builder-draft-status>button:disabled{opacity:.48;cursor:not-allowed}
+@media(max-width:650px){.forge-builder-draft-status{align-items:flex-start;flex-direction:column}.forge-builder-draft-status>button{width:100%}}

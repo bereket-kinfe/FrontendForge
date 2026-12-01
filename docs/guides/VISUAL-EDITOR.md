@@ -16,6 +16,12 @@ The section appearance controls include spacing (`compact`, `comfortable`, `spac
 
 Undo and redo controls, Ctrl/⌘ Z, and Ctrl/⌘ Shift Z (or Ctrl/⌘ Y) operate on the current in-memory builder session. The history stores up to 50 design snapshots and resets when the page is reloaded. Form inputs retain normal text-editing shortcuts.
 
+## Automatic draft recovery
+
+The Builder automatically saves the current working session to this browser's local storage after a short pause in editing. It restores the selected starter, brand and contact fields, colors, page sections and their content/styles, catalog rows, integration selections, active editor section, and current wizard step when you return in the same browser profile. The status above the Builder shows when changes have been saved.
+
+Use **Clear saved draft** to remove the recovery copy without closing or resetting the current editing session. Draft recovery is local to this browser and computer; it is not uploaded, synchronized across devices, or included in a client handover ZIP. Browser storage can be cleared by the browser or the user, so it should not replace a separate project backup.
+
 ## Save named design versions
 
 Use **Saved design versions** in the editor sidebar to save a named snapshot and restore or delete it later. Up to 20 versions are kept per client slug in this browser's local storage. Versions are local to the current browser profile/computer; they are not uploaded to the server, included in client handover ZIPs, or shared with other users. Changing a project's slug uses a different version-history key.
@@ -30,5 +36,5 @@ The master Studio preview route (`/forge/preview/<slug>`) is available only from
 
 - Images are configured by URL or public-folder path; the editor does not upload media to a storage provider.
 - Content editing currently targets section text and the hero/gallery images; product details are edited through the catalog rows field.
-- Saved named versions use browser local storage, while undo/redo uses in-memory history.
+- Automatic draft recovery and saved named versions use browser local storage, while undo/redo uses in-memory history. Integration selections are included in both the recovery draft and design-version snapshots.
 - The canvas is optimized for editing; use the actual generated-site preview to validate final template-specific presentation.

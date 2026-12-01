@@ -22,3 +22,31 @@ test("a second niche preview receives its own brand identity and contrast stylin
   await expect(site.locator(".client-project-header")).toContainText("Saffron & Stone");
   await expect(site.locator(".client-project-hero h1")).toBeVisible();
 });
+
+
+test("builder draft automatically restores brand details and the current step after refresh", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".forge-side-nav button").nth(1).click();
+  await page.locator(".forge-v3-stepper button").nth(1).click();
+
+  const brandName = page.getByLabel("Business / brand name *");
+  await brandName.fill("Draft Recovery Demo");
+
+  await page.waitForFunction(() => {
+    const raw = localStorage.getItem("frontendforge:builder-draft:v1");
+    if (!raw) return false;
+    try {
+      const draft = JSON.parse(raw);
+      return draft.version === 1
+        && draft.step === 1
+        && draft.snapshot?.form?.name === "Draft Recovery Demo";
+    } catch {
+      return false;
+    }
+  });
+
+  await page.reload();
+  await expect(page.getByLabel("Business / brand name *")).toHaveValue("Draft Recovery Demo");
+  await expect(page.locator(".forge-v3-stepper button").nth(1)).toHaveClass(/active/);
+  await expect(page.locator(".forge-builder-draft-status")).toContainText("saved in this browser");
+});
