@@ -67,6 +67,12 @@ test("builder uploads client images and restores the image path after refresh", 
   const logoField = page.getByPlaceholder("/images/client-logo.svg");
   await expect(logoField).toHaveValue(/^\\/images\\/forge-assets\\/machi-coffee\\/client-brand-logo-[a-f0-9]{8}\\.png$/);
   await expect(page.locator(".forge-builder-asset-preview img")).toBeVisible();
+  await page.waitForFunction(() => {
+    const raw = localStorage.getItem("frontendforge:builder-draft:v1");
+    if (!raw) return false;
+    try { return JSON.parse(raw).snapshot?.form?.logoUrl?.startsWith("/images/forge-assets/machi-coffee/") === true; }
+    catch { return false; }
+  });
 
   await page.reload();
   await expect(page.getByPlaceholder("/images/client-logo.svg")).toHaveValue(/^\\/images\\/forge-assets\\/machi-coffee\\/client-brand-logo-[a-f0-9]{8}\\.png$/);

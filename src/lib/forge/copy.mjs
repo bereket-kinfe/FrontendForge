@@ -315,7 +315,7 @@ export async function createClientProjectCopy(projectRoot, config) {
     const referencedAssets = new Map();
     for (const imagePath of configuredImagePaths) {
       const match = typeof imagePath === "string"
-        ? imagePath.match(/^\\/images\\/forge-assets\\/([a-z0-9]+(?:-[a-z0-9]+)*)\\/([a-z0-9-]+\\.(?:jpg|png|webp|avif))$/i)
+        ? imagePath.match(/^\/images\/forge-assets\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-z0-9-]+\.(?:jpg|png|webp|avif))$/i)
         : null;
       if (!match) continue;
       const [, assetSlug, filename] = match;

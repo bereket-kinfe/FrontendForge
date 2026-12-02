@@ -33,7 +33,7 @@ export default function BrandingPanel({
                       <div className="forge-v3-form-field wide">
                         <label>Gallery photo paths / URLs<textarea rows={2} value={form.galleryImages} onChange={(e) => updateForm("galleryImages", e.target.value)} placeholder="One local path or approved HTTPS URL per line"/></label>
                         <BuilderAssetUpload slug={form.slug} multiple label="Upload gallery images" onUploaded={(assetPaths) => {
-                          const existing = String(form.galleryImages || "").split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean);
+                          const existing = String(form.galleryImages || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
                           updateForm("galleryImages", [...existing, ...assetPaths].join("\\n"));
                         }}/>
                       </div>

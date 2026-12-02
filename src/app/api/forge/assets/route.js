@@ -44,7 +44,7 @@ export async function POST(request) {
       return NextResponse.json({ ok: false, error: "The image content does not match its file type." }, { status: 415 });
     }
 
-    const safeName = String(file.name || "image").replace(/\\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "image";
+    const safeName = String(file.name || "image").replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "image";
     const filename = `${safeName}-${randomUUID().slice(0, 8)}.${imageType.extension}`;
     const directory = path.join(process.cwd(), "public", "images", "forge-assets", slug);
     await fs.mkdir(directory, { recursive: true });
