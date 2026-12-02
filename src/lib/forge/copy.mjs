@@ -293,6 +293,8 @@ export async function createClientProjectCopy(projectRoot, config) {
         if (!relative || relative === ".") return true;
         const firstSegment = relative.split(path.sep)[0];
         if (excludedDirectories.has(firstSegment)) return false;
+        const relativeParts = relative.split(path.sep);
+        if (relativeParts[0] === "public" && relativeParts[1] === "images" && relativeParts[2] === "forge-assets") return false;
         const base = path.basename(source);
         if (firstSegment === "scripts" && base !== "audit-client.mjs") return false;
         if (base.startsWith(".env") && ![".env.example", ".env.client.example"].includes(base)) return false;
@@ -301,6 +303,38 @@ export async function createClientProjectCopy(projectRoot, config) {
         return true;
       }
     });
+
+    // Copy only images explicitly referenced by this client's config. Uploaded assets are
+    // kept in a per-slug staging directory in the master and must never leak to other clients.
+    const configuredImagePaths = [
+      config.brand?.logoUrl,
+      config.brand?.heroImageUrl,
+      ...(Array.isArray(config.brand?.galleryImages) ? config.brand.galleryImages : []),
+      ...(Array.isArray(config.products) ? config.products.map((product) => product.image) : [])
+    ];
+    const referencedAssets = new Map();
+    for (const imagePath of configuredImagePaths) {
+      const match = typeof imagePath === "string"
+        ? imagePath.match(/^\\/images\\/forge-assets\\/([a-z0-9]+(?:-[a-z0-9]+)*)\\/([a-z0-9-]+\\.(?:jpg|png|webp|avif))$/i)
+        : null;
+      if (!match) continue;
+      const [, assetSlug, filename] = match;
+      if (!referencedAssets.has(assetSlug)) referencedAssets.set(assetSlug, new Set());
+      referencedAssets.get(assetSlug).add(filename);
+    }
+    for (const [assetSlug, filenames] of referencedAssets) {
+      for (const filename of filenames) {
+        const source = path.join(projectRoot, "public", "images", "forge-assets", assetSlug, filename);
+        const destination = path.join(stagedProject, "public", "images", "forge-assets", assetSlug, filename);
+        try {
+          await fs.access(source);
+        } catch {
+          throw new Error(`Uploaded image "${filename}" is missing from the builder workspace. Upload it again before creating the client project.`);
+        }
+        await fs.mkdir(path.dirname(destination), { recursive: true });
+        await fs.copyFile(source, destination);
+      }
+    }
 
     // Strip internal Studio and master demo template routes. The generated client
     // receives the selected starter's white-label homepage and data-driven product/order routes.

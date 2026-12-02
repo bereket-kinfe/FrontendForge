@@ -126,10 +126,24 @@ test("client copier creates a separate project, applies the homepage and exclude
     await fs.writeFile(path.join(master, "supabase", "migrations", "0001_store_platform.sql"), "create table stores");
     await fs.writeFile(path.join(master, "supabase", "migrations", "0002_order_permissions.sql"), "create function update_store_order_status");
 
-    const config = normalizeForgePayload(validInput);
+    const stagedAssets = path.join(master, "public", "images", "forge-assets", "machi-coffee");
+    await fs.mkdir(stagedAssets, { recursive: true });
+    await fs.writeFile(path.join(stagedAssets, "brand-logo-12345678.png"), "logo-image");
+    await fs.writeFile(path.join(stagedAssets, "hero-12345678.webp"), "hero-image");
+    const unrelatedAssets = path.join(master, "public", "images", "forge-assets", "another-client");
+    await fs.mkdir(unrelatedAssets, { recursive: true });
+    await fs.writeFile(path.join(unrelatedAssets, "private-12345678.png"), "other-client-image");
+
+    const inputWithAssets = structuredClone(validInput);
+    inputWithAssets.brand.logoUrl = "/images/forge-assets/machi-coffee/brand-logo-12345678.png";
+    inputWithAssets.brand.heroImageUrl = "/images/forge-assets/machi-coffee/hero-12345678.webp";
+    const config = normalizeForgePayload(inputWithAssets);
     const createdPath = await createClientProjectCopy(master, config);
     assert.equal(createdPath, path.join(master, "client-projects", "machi-coffee"));
     assert.equal(JSON.parse(await fs.readFile(path.join(createdPath, "src", "config", "client-project.json"), "utf8")).brand.name, "MACHI Coffee");
+    assert.equal(await fs.readFile(path.join(createdPath, "public", "images", "forge-assets", "machi-coffee", "brand-logo-12345678.png"), "utf8"), "logo-image");
+    assert.equal(await fs.readFile(path.join(createdPath, "public", "images", "forge-assets", "machi-coffee", "hero-12345678.webp"), "utf8"), "hero-image");
+    await assert.rejects(fs.access(path.join(createdPath, "public", "images", "forge-assets", "another-client")));
     assert.match(await fs.readFile(path.join(createdPath, "src", "app", "page.js"), "utf8"), /ClientProjectHome/);
     assert.match(await fs.readFile(path.join(createdPath, "src", "app", "page.js"), "utf8"), /readClientConfig/);
     assert.ok(await fs.stat(path.join(createdPath, "src", "app", "studio", "page.js")));

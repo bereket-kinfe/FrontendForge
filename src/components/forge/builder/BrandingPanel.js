@@ -1,3 +1,5 @@
+import BuilderAssetUpload from "@/components/forge/builder/BuilderAssetUpload";
+
 export default function BrandingPanel({
   form,
   updateForm,
@@ -20,9 +22,21 @@ export default function BrandingPanel({
                       <label>Project folder slug *<input value={form.slug} onChange={(e) => updateForm("slug", e.target.value)} placeholder="machi-coffee"/><small>Letters, numbers and hyphens only. Must be unique.</small></label>
                       <label className="wide">Tagline / hero headline<input value={form.tagline} onChange={(e) => updateForm("tagline", e.target.value)} placeholder="A short, memorable headline"/></label>
                       <label className="wide">Business description<textarea rows={3} value={form.description} onChange={(e) => updateForm("description", e.target.value)} placeholder="What does the business offer?"/></label>
-                      <label>Logo URL or public path<input value={form.logoUrl} onChange={(e) => updateForm("logoUrl", e.target.value)} placeholder="/images/client-logo.svg"/></label>
-                      <label>Hero photo URL or public path<input value={form.heroImageUrl} onChange={(e) => updateForm("heroImageUrl", e.target.value)} placeholder="/images/client-hero.webp"/></label>
-                      <label className="wide">Gallery photo paths / URLs<textarea rows={2} value={form.galleryImages} onChange={(e) => updateForm("galleryImages", e.target.value)} placeholder="One local path or approved HTTPS URL per line"/></label>
+                      <div className="forge-v3-form-field">
+                        <label>Logo URL or public path<input value={form.logoUrl} onChange={(e) => updateForm("logoUrl", e.target.value)} placeholder="/images/client-logo.svg"/></label>
+                        <BuilderAssetUpload slug={form.slug} value={form.logoUrl} label="Upload logo image" onUploaded={(assetPath) => updateForm("logoUrl", assetPath)}/>
+                      </div>
+                      <div className="forge-v3-form-field">
+                        <label>Hero photo URL or public path<input value={form.heroImageUrl} onChange={(e) => updateForm("heroImageUrl", e.target.value)} placeholder="/images/client-hero.webp"/></label>
+                        <BuilderAssetUpload slug={form.slug} value={form.heroImageUrl} label="Upload hero image" onUploaded={(assetPath) => updateForm("heroImageUrl", assetPath)}/>
+                      </div>
+                      <div className="forge-v3-form-field wide">
+                        <label>Gallery photo paths / URLs<textarea rows={2} value={form.galleryImages} onChange={(e) => updateForm("galleryImages", e.target.value)} placeholder="One local path or approved HTTPS URL per line"/></label>
+                        <BuilderAssetUpload slug={form.slug} multiple label="Upload gallery images" onUploaded={(assetPaths) => {
+                          const existing = String(form.galleryImages || "").split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean);
+                          updateForm("galleryImages", [...existing, ...assetPaths].join("\\n"));
+                        }}/>
+                      </div>
                       <label>Phone<input value={form.phone} onChange={(e) => updateForm("phone", e.target.value)} placeholder="+251 ..."/></label>
                       <label>WhatsApp number<input value={form.whatsapp} onChange={(e) => updateForm("whatsapp", e.target.value)} placeholder="International format"/></label>
                       <label>Email<input type="email" value={form.email} onChange={(e) => updateForm("email", e.target.value)} placeholder="hello@business.com"/></label>

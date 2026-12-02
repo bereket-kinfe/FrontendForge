@@ -318,3 +318,21 @@
 .forge-builder-draft-status>button:hover:not(:disabled){border-color:#8198b9;background:#edf3fb;color:#213651}
 .forge-builder-draft-status>button:disabled{opacity:.48;cursor:not-allowed}
 @media(max-width:650px){.forge-builder-draft-status{align-items:flex-start;flex-direction:column}.forge-builder-draft-status>button{width:100%}}
+
+
+/* Builder image uploads */
+.forge-builder-asset-upload{display:grid;gap:7px;min-width:0}
+.forge-builder-asset-upload-trigger{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px dashed #475574;border-radius:9px;padding:9px 11px;background:#101b30;color:#dce4f5;cursor:pointer}
+.forge-builder-asset-upload-trigger input{width:1px;height:1px;position:absolute;opacity:0;pointer-events:none}
+.forge-builder-asset-upload-trigger:focus-within{outline:3px solid #a79bff;outline-offset:3px}
+.forge-builder-asset-upload-trigger span{font-size:10px;font-weight:700;color:#c6bdff}
+.forge-builder-asset-upload-trigger small{font-size:9px;color:#8f9db7}
+.forge-builder-asset-preview{display:flex;align-items:center;gap:9px;min-width:0;color:#aebbd2;font-size:9px}
+.forge-builder-asset-preview img{width:40px;height:40px;border-radius:7px;object-fit:cover;background:#25314a;border:1px solid #ffffff1c}
+.forge-builder-asset-preview span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.forge-builder-asset-message,.forge-builder-asset-error{font-size:9px;margin:0;line-height:1.5}
+.forge-builder-asset-message{color:#8de0c2}
+.forge-builder-asset-error{color:#ff9d9d}
+.forge-v3-form-field{display:grid;gap:8px;min-width:0}
+.forge-v3-form-field>label{display:grid;gap:6px;min-width:0}
+.forge-v3-form-field.wide{grid-column:1/-1}

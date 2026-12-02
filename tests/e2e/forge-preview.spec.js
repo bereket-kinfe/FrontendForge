@@ -50,3 +50,24 @@ test("builder draft automatically restores brand details and the current step af
   await expect(page.locator(".forge-v3-stepper button").nth(1)).toHaveClass(/active/);
   await expect(page.locator(".forge-builder-draft-status")).toContainText("saved in this browser");
 });
+
+
+test("builder uploads client images and restores the image path after refresh", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".forge-side-nav button").nth(1).click();
+  await page.locator(".forge-v3-stepper button").nth(1).click();
+
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j4U8AAAAASUVORK5CYII=", "base64");
+  await page.getByLabel("Upload logo image").setInputFiles({
+    name: "client-brand-logo.png",
+    mimeType: "image/png",
+    buffer: png
+  });
+
+  const logoField = page.getByPlaceholder("/images/client-logo.svg");
+  await expect(logoField).toHaveValue(/^\\/images\\/forge-assets\\/machi-coffee\\/client-brand-logo-[a-f0-9]{8}\\.png$/);
+  await expect(page.locator(".forge-builder-asset-preview img")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByPlaceholder("/images/client-logo.svg")).toHaveValue(/^\\/images\\/forge-assets\\/machi-coffee\\/client-brand-logo-[a-f0-9]{8}\\.png$/);
+});
