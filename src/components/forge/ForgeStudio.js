@@ -18,6 +18,7 @@ import {
 
 export default function ForgeStudio() {
   const [activeTab, setActiveTab] = useState("dashboard"); // dashboard | builder | projects
+  const [activeTabReady, setActiveTabReady] = useState(false);
   const [projectFilter, setProjectFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -129,6 +130,25 @@ export default function ForgeStudio() {
     if (project.buildStatus?.ok) return { label: "Build complete · QA pending", kind: "built" };
     return { label: "QA pending", kind: "pending" };
   }
+
+  useEffect(() => {
+    try {
+      const savedTab = window.localStorage.getItem("frontendforge:studio-active-tab:v1");
+      if (["dashboard", "builder", "projects"].includes(savedTab)) setActiveTab(savedTab);
+    } catch {
+      // Keep the default dashboard when browser storage is unavailable.
+    }
+    setActiveTabReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!activeTabReady) return;
+    try {
+      window.localStorage.setItem("frontendforge:studio-active-tab:v1", activeTab);
+    } catch {
+      // Active-tab persistence is optional; builder draft recovery remains independent.
+    }
+  }, [activeTab, activeTabReady]);
 
   useEffect(() => {
     function handleStudioShortcut(event) {
