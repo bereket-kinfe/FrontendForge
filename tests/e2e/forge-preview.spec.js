@@ -66,7 +66,7 @@ test("builder uploads client images and restores the image path after refresh", 
 
   const logoField = page.getByPlaceholder("/images/client-logo.svg");
   await expect(logoField).toHaveValue(new RegExp("^/images/forge-assets/machi-coffee/client-brand-logo-[a-f0-9]{8}\\.png$"));
-  await expect(page.locator(".forge-builder-asset-preview img")).toBeVisible();
+  await expect(page.locator(".forge-builder-asset-preview img").first()).toBeVisible();
   await page.waitForFunction(() => {
     const raw = localStorage.getItem("frontendforge:builder-draft:v1");
     if (!raw) return false;
@@ -94,4 +94,20 @@ test("visual section inspector can upload a hero image", async ({ page }) => {
   const heroField = page.getByPlaceholder("/images/hero.webp or https://…");
   await expect(heroField).toHaveValue(new RegExp("^/images/forge-assets/machi-coffee/section-hero-[a-f0-9]{8}\\.png$"));
   await expect(page.locator(".forge-section-inspector .forge-builder-asset-preview img")).toBeVisible();
+});
+
+
+test("actual client preview navigates through configured pages and displays a 404 state", async ({ page }) => {
+  const response = await page.goto("/forge/preview/machi-coffee-demo?path=%2Fabout");
+  expect(response?.status()).toBe(200);
+  await expect(page.locator(".ff-multipage .ff-mp-hero h1")).toContainText("A little more about us");
+
+  const aboutLink = page.locator(".ff-mp-header nav a").filter({ hasText: "Menu" });
+  await aboutLink.click();
+  await expect(page).toHaveURL(/path=%2Fmenu/);
+  await expect(page.locator(".food-ordering .food-hero h1")).toContainText("A little more sunshine");
+
+  await page.goto("/forge/preview/machi-coffee-demo?path=%2Funsupported-check");
+  await expect(page.locator(".forge-preview-not-found")).toContainText("404");
+  await expect(page.locator(".forge-preview-not-found")).toContainText("/unsupported-check");
 });

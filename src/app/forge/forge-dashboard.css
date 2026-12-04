@@ -336,3 +336,25 @@
 .forge-v3-form-field{display:grid;gap:8px;min-width:0}
 .forge-v3-form-field>label{display:grid;gap:6px;min-width:0}
 .forge-v3-form-field.wide{grid-column:1/-1}
+
+
+/* Multi-page preview route tester inspired by the uploaded AI Studio reference. */
+.forge-actual-preview-route-tools{display:grid;gap:9px;padding:12px 16px;background:#111c2e;border-bottom:1px solid #2b3b55}
+.forge-actual-preview-route-form{display:flex;align-items:center;gap:8px;max-width:680px}
+.forge-actual-preview-route-form label{flex:0 0 auto;color:#a8b7d0;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.09em}
+.forge-actual-preview-route-form input{min-width:0;flex:1;height:34px;padding:0 10px;border:1px solid #40516d;border-radius:7px;background:#0b1423;color:#f3f6fb;font:10px ui-monospace,SFMono-Regular,monospace}
+.forge-actual-preview-route-form button{height:34px;padding:0 14px;border:1px solid #6d5df5;border-radius:7px;background:#6d5df5;color:#fff;font-size:9px;font-weight:800;cursor:pointer}
+.forge-actual-preview-route-list{display:flex;align-items:center;gap:6px;overflow-x:auto;padding-bottom:2px}
+.forge-actual-preview-route-list button{flex:0 0 auto;padding:6px 9px;border:1px solid #3b4d68;border-radius:6px;background:#1b2b44;color:#cbd6e7;font:8px ui-monospace,SFMono-Regular,monospace;white-space:nowrap;cursor:pointer}
+.forge-actual-preview-route-list button.active{border-color:#a99cff;background:#41388a;color:#fff}
+.forge-actual-preview-route-list button.is-test-route{border-style:dashed;color:#e5c78b}
+.forge-actual-preview-route-error{margin:0;color:#ffaaaa;font-size:9px}
+.forge-preview-navigation{min-height:100vh}
+.forge-preview-not-found{min-height:70vh;display:grid;place-items:center;padding:40px 20px;background:#f8fafc;color:#172033}
+.forge-preview-not-found>div{max-width:520px}
+.forge-preview-not-found span{font:800 10px ui-monospace,SFMono-Regular,monospace;letter-spacing:.12em;color:#6d5df5}
+.forge-preview-not-found h1{margin:16px 0 10px;font:800 clamp(28px,4vw,42px)/1.1 Manrope,Arial,sans-serif}
+.forge-preview-not-found p{color:#64748b;font-size:13px;line-height:1.7}
+.forge-preview-not-found code{padding:2px 5px;border-radius:4px;background:#e8edf5;font:11px ui-monospace,SFMono-Regular,monospace}
+.forge-preview-not-found a{display:inline-flex;margin-top:14px;color:#5548c5;font-size:12px;font-weight:800;text-decoration:none}
+@media(max-width:700px){.forge-actual-preview-route-tools{padding:10px}.forge-actual-preview-route-form{display:grid;grid-template-columns:1fr auto}.forge-actual-preview-route-form label{grid-column:1/-1}.forge-actual-preview-route-form input{width:100%}.forge-actual-preview-route-list{margin-right:-4px}}
