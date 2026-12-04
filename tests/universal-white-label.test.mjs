@@ -21,6 +21,7 @@ test("universal white-label config retains full brand, theme, content and starte
   assert.equal(config.brand.logoUrl, "/images/north-logo.svg");
   assert.equal(config.theme.primary, "#58624F");
   assert.equal(config.products[0].materials, "Oak and linen");
+  assert.equal(config.products[0].dimensions, "80 x 70 cm");
   assert.equal(config.engine, "FrontendForge Universal White-Label Engine");
 });
 
@@ -39,4 +40,11 @@ test("all six starters are registered for white-label generation", () => {
   for (const starter of ["ecommerce", "restaurant", "cafe", "foodDelivery", "grocery", "furniture"]) {
     assert.match(models, new RegExp(starter + ":"));
   }
+});
+
+
+test("explicit empty structured product list does not resurrect legacy catalog text", () => {
+  const emptyInput = { ...input, sections: ["header", "hero", "about", "contact", "footer"], catalogText: "Legacy sample | Featured | Description | 100", products: [] };
+  const config = normalizeForgePayload(emptyInput);
+  assert.deepEqual(config.products, []);
 });

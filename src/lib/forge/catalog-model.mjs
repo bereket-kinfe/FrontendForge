@@ -129,6 +129,7 @@ export function normalizeCatalogProducts(input = []) {
     })));
 
     return {
+      ...product,
       id: slug(product.id || name) || `item-${index + 1}`,
       name,
       sku,

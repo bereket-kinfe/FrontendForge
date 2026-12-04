@@ -106,7 +106,7 @@ export function normalizeForgePayload(input = {}) {
     };
   }
 
-  const incomingProducts = Array.isArray(input.products) && input.products.length
+  const incomingProducts = Array.isArray(input.products)
     ? input.products
     : parseCatalogText(input.catalogText || "");
   const products = normalizeCatalogProducts(incomingProducts).map((product) => ({
