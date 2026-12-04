@@ -57,7 +57,7 @@ export default function FurnitureProductDetail({ product, currency = "ETB", loca
       material, color, size, quantity: qty, price: selectedPrice,
       sku: selectedVariant?.sku || product.sku,
       variantId: selectedVariant?.id,
-      trackStock,
+      trackStock: stockTracked,
       stock: selectedStock,
       optionLabels: selectedOptionValues.map((value) => value.label)
     });
