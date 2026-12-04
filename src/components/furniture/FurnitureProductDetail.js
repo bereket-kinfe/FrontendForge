@@ -62,7 +62,7 @@ export default function FurnitureProductDetail({ product, currency = "ETB", loca
       optionLabels: selectedOptionValues.map((value) => value.label)
     });
     const existing = current.find((entry) => (entry.key || entry.id) === (item.key || item.id));
-    if (trackStock && Number(existing?.quantity || 0) + qty > selectedStock) { setAdded(false); return; }
+    if (stockTracked && Number(existing?.quantity || 0) + qty > selectedStock) { setAdded(false); return; }
     const nextCart = addFurnitureCartItem(current, item);
     localStorage.setItem(cartStorageKey, JSON.stringify(nextCart));
     setAdded(true);
