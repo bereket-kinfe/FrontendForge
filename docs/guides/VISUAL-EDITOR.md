@@ -5,7 +5,7 @@ The visual editor is in the Builder's **Components & Page Composition** step. It
 ## Edit page content
 
 1. Select a section in the page outline or click the section in the canvas.
-2. Use **Section Inspector** to edit its eyebrow, heading, main text, supporting text (where available), images and layout settings.
+2. Use **Section Inspector** to edit its eyebrow, heading, main text, supporting text (where available), images and layout settings. When editing the header, hero or gallery-related sections, upload a logo, hero image or multiple gallery images directly without leaving the visual editor.
 3. Double-click editable text directly in the canvas to make a quick inline change. Press Enter to save the edit, or Escape to cancel it.
 4. Use the image overlay or inspector fields to enter an approved local `/` path or HTTPS image URL. In the Brand step, upload JPG, PNG, WebP or AVIF logo, hero and gallery images directly (up to 8 MB each); uploaded assets are stored in a client-specific workspace and copied only when that client project is generated. Hero imagery is saved as the client's hero image; gallery imagery is saved in the client's gallery image list.
 5. Use the section library to add/remove sections and drag cards to reorder them. Header, hero and footer stay pinned in the outline; select header/footer to edit their supported properties.

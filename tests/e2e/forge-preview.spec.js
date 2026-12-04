@@ -65,7 +65,7 @@ test("builder uploads client images and restores the image path after refresh", 
   });
 
   const logoField = page.getByPlaceholder("/images/client-logo.svg");
-  await expect(logoField).toHaveValue(/^\\/images\\/forge-assets\\/machi-coffee\\/client-brand-logo-[a-f0-9]{8}\\.png$/);
+  await expect(logoField).toHaveValue(new RegExp("^/images/forge-assets/machi-coffee/client-brand-logo-[a-f0-9]{8}\\.png$"));
   await expect(page.locator(".forge-builder-asset-preview img")).toBeVisible();
   await page.waitForFunction(() => {
     const raw = localStorage.getItem("frontendforge:builder-draft:v1");
@@ -75,5 +75,23 @@ test("builder uploads client images and restores the image path after refresh", 
   });
 
   await page.reload();
-  await expect(page.getByPlaceholder("/images/client-logo.svg")).toHaveValue(/^\\/images\\/forge-assets\\/machi-coffee\\/client-brand-logo-[a-f0-9]{8}\\.png$/);
+  await expect(page.getByPlaceholder("/images/client-logo.svg")).toHaveValue(new RegExp("^/images/forge-assets/machi-coffee/client-brand-logo-[a-f0-9]{8}\\.png$"));
+});
+
+
+test("visual section inspector can upload a hero image", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".forge-side-nav button").nth(1).click();
+  await page.locator(".forge-v3-stepper button").nth(2).click();
+
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j4U8AAAAASUVORK5CYII=", "base64");
+  await page.getByLabel("Upload hero image").setInputFiles({
+    name: "section-hero.png",
+    mimeType: "image/png",
+    buffer: png
+  });
+
+  const heroField = page.getByPlaceholder("/images/hero.webp or https://…");
+  await expect(heroField).toHaveValue(new RegExp("^/images/forge-assets/machi-coffee/section-hero-[a-f0-9]{8}\\.png$"));
+  await expect(page.locator(".forge-section-inspector .forge-builder-asset-preview img")).toBeVisible();
 });

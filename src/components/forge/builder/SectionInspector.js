@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { sectionOptions } from "@/lib/forge/studio-config.mjs";
 import { getSectionStyleValues } from "@/lib/forge/editor-config.mjs";
+import BuilderAssetUpload from "@/components/forge/builder/BuilderAssetUpload";
 
 const STYLE_OPTIONS = {
   spacing: [["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]],
@@ -74,6 +75,7 @@ export default function SectionInspector({
         <div className="forge-inspector-fields">
           <Field label="Brand name" value={form.name} onChange={(value) => updateForm("name", value)} maxLength={80}/>
           <Field label="Logo image URL" value={form.logoUrl} onChange={(value) => updateForm("logoUrl", value)} placeholder="/images/logo.svg or https://…" maxLength={1000}/>
+          <BuilderAssetUpload slug={form.slug} value={form.logoUrl} label="Upload logo image" onUploaded={(assetPath) => updateForm("logoUrl", assetPath)}/>
         </div>
       ) : activeSection === "footer" ? (
         <div className="forge-inspector-fields">
@@ -94,12 +96,23 @@ export default function SectionInspector({
       {hasImageField && (
         <div className="forge-inspector-images">
           <strong>Images</strong>
-          {(activeSection === "hero") && <Field label="Hero image URL" value={form.heroImageUrl} onChange={(value) => updateForm("heroImageUrl", value)} placeholder="/images/hero.webp or https://…" maxLength={1000}/>}
+          {(activeSection === "hero") && (
+            <>
+              <Field label="Hero image URL" value={form.heroImageUrl} onChange={(value) => updateForm("heroImageUrl", value)} placeholder="/images/hero.webp or https://…" maxLength={1000}/>
+              <BuilderAssetUpload slug={form.slug} value={form.heroImageUrl} label="Upload hero image" onUploaded={(assetPath) => updateForm("heroImageUrl", assetPath)}/>
+            </>
+          )}
           {(activeSection === "about" || activeSection === "roomInspiration" || activeSection === "gallery") && (
             <>
               <Field label="Image 1 URL" value={galleryImages[0]} onChange={(value) => updateGalleryImage(0, value)} placeholder="/images/photo-1.webp or https://…" maxLength={1000}/>
               <Field label="Image 2 URL" value={galleryImages[1]} onChange={(value) => updateGalleryImage(1, value)} placeholder="/images/photo-2.webp or https://…" maxLength={1000}/>
               <Field label="Image 3 URL" value={galleryImages[2]} onChange={(value) => updateGalleryImage(2, value)} placeholder="/images/photo-3.webp or https://…" maxLength={1000}/>
+              <BuilderAssetUpload
+                slug={form.slug}
+                multiple
+                label="Upload gallery images"
+                onUploaded={(assetPaths) => updateForm("galleryImages", [...galleryImages, ...assetPaths].slice(0, 8).join("\n"))}
+              />
             </>
           )}
         </div>
