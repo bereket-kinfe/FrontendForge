@@ -106,6 +106,7 @@ export default function WebsiteCanvasPreview({
   orderedSections,
   sectionOptions,
   catalogText,
+  products: structuredProducts = [],
   sectionContent = {},
   sectionStyles = {},
   activeSection = "hero",
@@ -120,7 +121,9 @@ export default function WebsiteCanvasPreview({
     () => new Map(sectionOptions.map(([id, title, description]) => [id, { title, description }])),
     [sectionOptions]
   );
-  const products = useMemo(() => parseCatalogRows(catalogText, form.currency || "ETB"), [catalogText, form.currency]);
+  const products = useMemo(() => structuredProducts.length
+    ? structuredProducts.slice(0, 3).map((product) => ({ name: product.name, category: product.category, description: product.description, price: product.price, currency: form.currency || "ETB" }))
+    : parseCatalogRows(catalogText, form.currency || "ETB"), [structuredProducts, catalogText, form.currency]);
   const buttonRadius = componentStyles.buttons === "pill" ? 999 : componentStyles.buttons === "rounded" ? 9 : 0;
   const activeSections = orderedSections.filter((id) => id !== "header" && id !== "footer");
   const galleryImages = String(form.galleryImages || "").split(/\r?\n/).filter(Boolean);

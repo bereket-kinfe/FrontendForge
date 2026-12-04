@@ -22,7 +22,8 @@ export function createFurnitureCartLine(product, options = {}) {
   const material = choiceLabel(options.material ?? product.materials?.[0]);
   const color = choiceLabel(options.color ?? product.colors?.[0]);
   const size = choiceLabel(options.size ?? product.sizes?.[0]);
-  const key = [product.id, material, color, size].map((part) => String(part).trim()).join("|");
+  const optionLabels = Array.isArray(options.optionLabels) ? options.optionLabels.map(String) : [];
+  const key = [product.id, material, color, size, ...optionLabels].map((part) => String(part).trim()).join("|");
   return {
     key,
     id: String(product.id),
@@ -33,7 +34,13 @@ export function createFurnitureCartLine(product, options = {}) {
     image: String(product.image || ""),
     material,
     color,
-    size
+    size,
+    sku: String(options.sku || product.sku || ""),
+    deliveryEligible: product.deliveryEligible !== false,
+    trackStock: Boolean(options.trackStock),
+    stock: options.trackStock ? Math.max(0, Number(options.stock || 0)) : null,
+    variantId: String(options.variantId || ""),
+    optionLabels
   };
 }
 
@@ -42,10 +49,13 @@ export function addFurnitureCartItem(cart = [], item) {
   const key = line.key || line.id;
   const existing = cart.find((entry) => (entry.key || entry.id) === key);
   if (existing) {
+    const nextQuantity = nonNegativeNumber(existing.quantity, 1) + line.quantity;
+    if (line.trackStock && nextQuantity > line.stock) return cart;
     return cart.map((entry) => (entry.key || entry.id) === key
-      ? { ...entry, quantity: Math.min(99, nonNegativeNumber(entry.quantity, 1) + line.quantity) }
+      ? { ...entry, quantity: Math.min(99, nextQuantity) }
       : entry);
   }
+  if (line.trackStock && line.stock < line.quantity) return cart;
   return [...cart, { ...line, key }];
 }
 
@@ -55,7 +65,7 @@ export function setFurnitureCartQuantity(cart = [], key, quantity) {
     return cart.filter((entry) => (entry.key || entry.id) !== key);
   }
   return cart.map((entry) => (entry.key || entry.id) === key
-    ? { ...entry, quantity: Math.min(99, nextQuantity) }
+    ? { ...entry, quantity: entry.trackStock ? Math.min(Number(entry.stock || 0), 99, nextQuantity) : Math.min(99, nextQuantity) }
     : entry);
 }
 
@@ -99,7 +109,7 @@ export function buildFurnitureEnquiryUrl(phone, message) {
 
 export function buildFurnitureEnquiryMessage({ brandName, customer, cart, total, money }) {
   const items = cart.map((item) => {
-    const options = [item.material, item.color, item.size].filter(Boolean).join(", ");
+    const options = [item.material, item.color, item.size, ...(item.optionLabels || [])].filter(Boolean).join(", ");
     return `${item.quantity} × ${item.name}${options ? ` (${options})` : ""} — ${money(item.price * item.quantity)}`;
   }).join("\n");
   return [
@@ -138,7 +148,7 @@ export function normalizeFurnitureClientProduct(product = {}) {
     colors: labels(product.colors, ["Natural", "Walnut"]),
     sizes,
     sizePriceAdjustments,
-    stock: Number.isFinite(Number(product.stock)) ? Math.max(0, Number(product.stock)) : (product.inStock === false ? 0 : 12),
+    stock: product.stock !== null && product.stock !== undefined && Number.isFinite(Number(product.stock)) ? Math.max(0, Number(product.stock)) : (product.inStock === false ? 0 : 12),
     tone: String(product.tone || "sand")
   };
 }

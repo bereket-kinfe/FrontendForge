@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushEditorHistory, undoEditorHistory, redoEditorHistory } from "@/lib/forge/editor-history.mjs";
 import { slugify as toSlug } from "@/lib/forge/slug.mjs";
+import { parseCatalogText } from "@/lib/forge/project.mjs";
 import { DEFAULT_SECTION_STYLES } from "@/lib/forge/editor-config.mjs";
 import { clearBuilderDraft, readBuilderDraft, writeBuilderDraft } from "@/lib/forge/builder-draft.mjs";
 import {
@@ -42,6 +43,7 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
   const [activeSection, setActiveSection] = useState("hero");
   const [componentStyles, setComponentStylesState] = useState(() => ({ ...DEFAULT_COMPONENT_STYLES }));
   const [catalogText, setCatalogTextState] = useState(catalogSamples.cafe);
+  const [products, setProductsState] = useState(() => parseCatalogText(catalogSamples.cafe));
   const [integrations, setIntegrations] = useState(createEmptyIntegrations);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -65,6 +67,7 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
     sectionStyles,
     componentStyles,
     catalogText,
+    products,
     integrations
   };
 
@@ -90,6 +93,7 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
     setSectionStyles(structuredClone(snapshot.sectionStyles || DEFAULT_SECTION_STYLES));
     setComponentStylesState({ ...DEFAULT_COMPONENT_STYLES, ...(snapshot.componentStyles || {}) });
     setCatalogTextState(typeof snapshot.catalogText === "string" ? snapshot.catalogText : catalogSamples.cafe);
+    setProductsState(Array.isArray(snapshot.products) ? structuredClone(snapshot.products) : parseCatalogText(typeof snapshot.catalogText === "string" ? snapshot.catalogText : catalogSamples.cafe));
     setIntegrations(structuredClone(snapshot.integrations || createEmptyIntegrations()));
   }, []);
 
@@ -189,6 +193,7 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
     sectionStyles,
     componentStyles,
     catalogText,
+    products,
     integrations,
     step,
     activeSection
@@ -249,6 +254,13 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
     if (typeof value !== "string") return;
     recordHistory();
     setCatalogTextState(value);
+    setProductsState(parseCatalogText(value));
+  }, [recordHistory]);
+
+  const updateProducts = useCallback((nextProducts) => {
+    if (!Array.isArray(nextProducts)) return;
+    recordHistory();
+    setProductsState(structuredClone(nextProducts));
   }, [recordHistory]);
 
   const selectedStarter = useMemo(
@@ -279,6 +291,7 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
 
     setStarter(id);
     setCatalogTextState(catalogSamples[id] || catalogSamples.cafe);
+    setProductsState(parseCatalogText(catalogSamples[id] || catalogSamples.cafe));
 
     if (id === "furniture") {
       const furniturePalette = palettes.find((item) => item.id === "furniture");
@@ -375,6 +388,8 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
         hours: form.hours,
         currency: form.currency,
         deliveryFee: form.deliveryFee,
+        minimumOrderValue: form.minimumOrderValue,
+        freeDeliveryThreshold: form.freeDeliveryThreshold,
         locale: form.locale
       },
       theme: colors,
@@ -385,6 +400,7 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
       sectionContent,
       sectionStyles,
       catalogText,
+      products,
       integrations
     };
 
@@ -401,7 +417,7 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
     } finally {
       setBusy(false);
     }
-  }, [catalogText, colors, componentStyles, createClientRequest, form, integrations, onProjectCreated, orderedSections, sectionContent, sectionStyles, sections, starter]);
+  }, [catalogText, colors, componentStyles, createClientRequest, form, integrations, onProjectCreated, orderedSections, products, sectionContent, sectionStyles, sections, starter]);
 
   return {
     step,
@@ -421,6 +437,8 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
     setComponentStyles: updateComponentStyles,
     catalogText,
     setCatalogText: updateCatalogText,
+    products,
+    updateProducts,
     undo,
     redo,
     canUndo: historyPastRef.current.length > 0,

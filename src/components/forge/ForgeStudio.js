@@ -67,6 +67,8 @@ export default function ForgeStudio() {
     setComponentStyles,
     catalogText,
     setCatalogText,
+    products,
+    updateProducts,
     undo,
     redo,
     canUndo,
@@ -301,6 +303,8 @@ export default function ForgeStudio() {
             canRedo={canRedo}
             catalogText={catalogText}
             setCatalogText={setCatalogText}
+            products={products}
+            updateProducts={updateProducts}
             integrationOptions={integrationOptions}
             integrations={integrations}
             updateIntegration={updateIntegration}

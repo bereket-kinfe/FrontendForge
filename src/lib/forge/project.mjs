@@ -1,6 +1,7 @@
 import { getNichePages, getNicheNavigation } from "./niche-pages.mjs";
 import { slugify } from "./slug.mjs";
 import { normalizeSectionContent, normalizeSectionStyles } from "./editor-config.mjs";
+import { normalizeCatalogProducts } from "./catalog-model.mjs";
 export { slugify } from "./slug.mjs";
 export const STARTERS = {
   ecommerce: { route: "/templates/ecommerce", label: "Ecommerce storefront", businessType: "shop" },
@@ -46,13 +47,11 @@ function parseOptionList(value) {
 }
 
 export function parseCatalogText(text = "") {
-  return String(text).split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 60).map((line, index) => {
+  const legacyProducts = String(text).split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 60).map((line, index) => {
     const [namePart, categoryPart = "Featured", descriptionPart = "", pricePart = "0", sizesPart = "Regular:0", addonsPart = "", imagePart = ""] = line.split("|");
     const name = safeText(namePart, 90);
     const price = Number(String(pricePart).replace(/[^\d.]/g, ""));
     if (!name || !Number.isFinite(price) || price < 0) return null;
-    const sizes = parseOptionList(sizesPart);
-    const addons = parseOptionList(addonsPart);
     return {
       id: slugify(name) || `item-${index + 1}`,
       name,
@@ -60,12 +59,14 @@ export function parseCatalogText(text = "") {
       description: safeText(descriptionPart, 220),
       price,
       emoji: "🍽️",
-      sizes: sizes.length ? sizes : [{ id: "regular", label: "Regular", price: 0 }],
-      addons,
+      sizes: parseOptionList(sizesPart),
+      addons: parseOptionList(addonsPart),
       image: safeUrl(imagePart),
-      alt: name
+      alt: name,
+      deliveryEligible: true
     };
   }).filter(Boolean);
+  return normalizeCatalogProducts(legacyProducts);
 }
 
 export function normalizeForgePayload(input = {}) {
@@ -105,27 +106,14 @@ export function normalizeForgePayload(input = {}) {
     };
   }
 
-  const rawProducts = Array.isArray(input.products) && input.products.length ? input.products.map((p, idx) => {
-    const name = safeText(p.name, 90);
-    const price = Number(p.price);
-    if (!name || !Number.isFinite(price) || price < 0) return null;
-    return {
-      id: slugify(p.name) || p.id || `item-${idx + 1}`,
-      name,
-      category: safeText(p.category, 50) || "Featured",
-      description: safeText(p.description, 220),
-      price,
-      emoji: p.emoji || "🍽️",
-      sizes: Array.isArray(p.sizes) && p.sizes.length ? p.sizes : [{ id: "regular", label: "Regular", price: 0 }],
-      addons: Array.isArray(p.addons) ? p.addons : [],
-      image: safeUrl(p.image),
-      alt: safeText(p.alt || p.name, 90),
-      dimensions: safeText(p.dimensions, 80),
-      materials: safeText(p.materials, 80),
-      inStock: p.inStock !== false
-    };
-  }).filter(Boolean) : parseCatalogText(input.catalogText || "");
-  const products = rawProducts;
+  const incomingProducts = Array.isArray(input.products) && input.products.length
+    ? input.products
+    : parseCatalogText(input.catalogText || "");
+  const products = normalizeCatalogProducts(incomingProducts).map((product) => ({
+    ...product,
+    image: safeUrl(product.image),
+    alt: safeText(product.alt || product.name, 90)
+  }));
   if (sections.includes("catalog") && products.length === 0) {
     throw new Error("Add at least one product or menu item, or turn off the catalog section.");
   }
@@ -175,6 +163,8 @@ export function normalizeForgePayload(input = {}) {
       hours: safeText(businessInput.hours, 250),
       currency: safeText(businessInput.currency, 8).toUpperCase() || "ETB",
       deliveryFee: Math.max(0, Number(businessInput.deliveryFee) || 0),
+      minimumOrderValue: Math.max(0, Number(businessInput.minimumOrderValue) || 0),
+      freeDeliveryThreshold: Math.max(0, Number(businessInput.freeDeliveryThreshold) || 0),
       fulfillment: !incomingIntegrations.delivery?.provider || incomingIntegrations.delivery.provider === "Not selected" || incomingIntegrations.delivery.provider === "Pickup only" ? ["pickup"] : ["pickup", "delivery"],
       locale: safeText(businessInput.locale, 20) || "en-ET"
     },

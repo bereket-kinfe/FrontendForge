@@ -245,3 +245,35 @@ test("public links reject protocol-relative URLs and embedded credentials", () =
   assert.equal(config.integrations.booking.publicUrl, "");
   assert.equal(config.integrations.payment.publicUrl, "");
 });
+
+
+test("structured product catalog persists SKU, variant stock, options and order thresholds", () => {
+  const input = structuredClone(validInput);
+  input.products = [{ id: "cotton-shirt", name: "Cotton Shirt", sku: "SHIRT-001", category: "Clothing", price: 1200, deliveryEligible: false,
+    variants: [
+      { id: "black-m", label: "Black / M", sku: "SHIRT-001-BLK-M", price: 1250, stock: 4 },
+      { id: "white-l", label: "White / L", sku: "SHIRT-001-WHT-L", price: 1300, stock: 0 }
+    ],
+    options: [{ id: "gift-wrap", name: "Gift wrap", selection: "single", required: true, values: [{ id: "basic", label: "Basic", price: 0 }, { id: "premium", label: "Premium", price: 60 }] }]
+  }];
+  input.business.minimumOrderValue = 500;
+  input.business.freeDeliveryThreshold = 2500;
+  const config = normalizeForgePayload(input);
+  assert.equal(config.business.minimumOrderValue, 500);
+  assert.equal(config.business.freeDeliveryThreshold, 2500);
+  assert.equal(config.products[0].sku, "SHIRT-001");
+  assert.equal(config.products[0].variants[0].stock, 4);
+  assert.equal(config.products[0].variants[1].stock, 0);
+  assert.equal(config.products[0].sizes[0].sku, "SHIRT-001-BLK-M");
+  assert.equal(config.products[0].deliveryEligible, false);
+  assert.equal(config.products[0].options[0].required, true);
+  assert.equal(config.products[0].addons.length, 2);
+});
+
+test("structured product normalization rejects duplicate product and variant SKUs", () => {
+  const input = structuredClone(validInput);
+  input.products = [{ name: "Sample item", sku: "SAMPLE-001", price: 100, variants: [{ label: "Standard", sku: "SAMPLE-001", price: 100, stock: -1 }] }];
+  assert.throws(() => normalizeForgePayload(input), /used more than once/);
+  input.products[0].variants[0].sku = "SAMPLE-001-STD";
+  assert.throws(() => normalizeForgePayload(input), /stock must be a whole number/);
+});

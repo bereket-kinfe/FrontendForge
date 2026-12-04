@@ -20,6 +20,19 @@ The complete starter system also includes:
 - Client website generator: brand configuration, logo/photo paths, colors, typography, page section toggles, component layout variants, product/menu data and a separate client project folder.
 - QA and delivery documentation: integration plan, privacy/security reminders, accessibility and responsiveness checklist, launch checklist and client setup instructions.
 
+## Structured product catalog and order rules
+
+The Studio builder's **Components** stage includes a structured catalog editor. Each product can have:
+- A unique product SKU and a unique SKU for every sellable variant.
+- Variant-level selling price, active/inactive status and stock quantity.
+- Stock left blank to mean not tracked, or set to `0` to mark that variant sold out.
+- Product option groups with either a single choice or multiple choices, required or optional, and per-choice price adjustments.
+- A delivery-eligibility toggle for pickup-only products.
+
+Business-wide order settings include a delivery fee, a minimum order value and a free-delivery threshold. These are saved in the generated `src/config/client-project.json` file. Retail cart and checkout screens show the relevant basket messages and stop checkout below the configured minimum; pickup-only products prevent a delivery request.
+
+Existing pipe-delimited starter rows remain readable for backwards compatibility and are converted into the structured product format when a client project is generated.
+
 ## Important demo boundaries
 
 The included carts and wishlists are browser-local demonstrations. WhatsApp order handoff prepares a message for the customer to review and send. It does not store orders on a server, charge a payment method, confirm inventory or arrange a courier. Real production flows need the client's selected provider, server-side integration and end-to-end verification.

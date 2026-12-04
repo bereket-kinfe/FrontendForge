@@ -107,6 +107,8 @@ export const emptyForm = {
   hours: "Monday – Sunday · 7:00 AM – 10:00 PM",
   currency: "ETB",
   deliveryFee: "80",
+  minimumOrderValue: "0",
+  freeDeliveryThreshold: "0",
   locale: "en-ET",
   font: "Manrope + DM Sans"
 };

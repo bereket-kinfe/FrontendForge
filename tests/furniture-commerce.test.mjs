@@ -83,3 +83,20 @@ test("furniture multi-page shop and category routes pass serializable currency p
  assert.ok(!multiPage.includes('function money(value, config)'));
  assert.ok(multiPage.includes('formatFurnitureMoney(business.deliveryFee || 0, business.currency, business.locale)'));
 });
+
+
+test("furniture variant stock and configurable option labels persist in enquiry cart lines", async () => {
+ const { createFurnitureCartLine, addFurnitureCartItem, setFurnitureCartQuantity } = await import("../src/lib/furniture-store.mjs");
+ const product = { id: "table", slug: "table", name: "Oak Table", price: 1000, image: "/table.webp", materials: ["Oak"], colors: ["Natural"], sizes: ["Large"] };
+ const line = createFurnitureCartLine(product, { size: "Large", price: 1200, sku: "TABLE-L", variantId: "large", trackStock: true, stock: 2, optionLabels: ["Assembly", "Premium finish"] });
+ assert.equal(line.sku, "TABLE-L");
+ assert.equal(line.deliveryEligible, true);
+ assert.equal(line.trackStock, true);
+ assert.deepEqual(line.optionLabels, ["Assembly", "Premium finish"]);
+ let cart = addFurnitureCartItem([], line);
+ cart = addFurnitureCartItem(cart, line);
+ cart = addFurnitureCartItem(cart, line);
+ assert.equal(cart[0].quantity, 2);
+ cart = setFurnitureCartQuantity(cart, line.key, 5);
+ assert.equal(cart[0].quantity, 2);
+});

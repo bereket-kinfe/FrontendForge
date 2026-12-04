@@ -10,7 +10,7 @@ import {
   setFurnitureCartQuantity
 } from "@/lib/furniture-store.mjs";
 
-export default function FurnitureExperience({ products, currency = "ETB", locale = "en-ET", whatsappNumber = "", brandName = "the store", productBasePath = "/templates/furniture", checkoutPath = "/templates/furniture/checkout", cartStorageKey = FURNITURE_CART_KEY, wishlistStorageKey = FURNITURE_WISHLIST_KEY, adminStorageKey = FURNITURE_ADMIN_KEY }) {
+export default function FurnitureExperience({ products, currency = "ETB", locale = "en-ET", whatsappNumber = "", brandName = "the store", productBasePath = "/templates/furniture", checkoutPath = "/templates/furniture/checkout", cartStorageKey = FURNITURE_CART_KEY, wishlistStorageKey = FURNITURE_WISHLIST_KEY, adminStorageKey = FURNITURE_ADMIN_KEY, minimumOrderValue = 0, freeDeliveryThreshold = 0, deliveryFee = 0 }) {
   const [category, setCategory] = useState("All pieces");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState([]);
@@ -50,12 +50,33 @@ export default function FurnitureExperience({ products, currency = "ETB", locale
     return categoryMatch && textMatch;
   }), [catalog, category, query]);
   const totals = getFurnitureCartTotals(cart);
+  const minimum = Math.max(0, Number(minimumOrderValue || 0));
+  const freeThreshold = Math.max(0, Number(freeDeliveryThreshold || 0));
+  const belowMinimum = minimum > 0 && totals.subtotal > 0 && totals.subtotal < minimum;
+  const qualifiesForFreeDelivery = freeThreshold > 0 && totals.subtotal >= freeThreshold;
   const money = (value) => formatFurnitureMoney(value, currency, locale);
 
   function add(product) {
-    const item = createFurnitureCartLine(product);
-    setCart((current) => addFurnitureCartItem(current, item));
-    setNotice(`${product.name} added to your enquiry bag.`);
+    const variants = Array.isArray(product.variants) ? product.variants : [];
+    const variant = variants[0];
+    const trackStock = typeof variant?.stock === "number";
+    const item = createFurnitureCartLine(product, {
+      size: variant?.label || product.sizes?.[0],
+      price: variant?.price ?? product.price,
+      sku: variant?.sku || product.sku,
+      variantId: variant?.id,
+      trackStock,
+      stock: variant?.stock
+    });
+    setCart((current) => {
+      const existing = current.find((entry) => (entry.key || entry.id) === (item.key || item.id));
+      if (variant?.enabled === false || (trackStock && Number(existing?.quantity || 0) + 1 > Number(variant.stock || 0))) {
+        setNotice("This variant is unavailable or has reached its stock limit.");
+        return current;
+      }
+      setNotice(`${product.name} added to your enquiry bag.`);
+      return addFurnitureCartItem(current, item);
+    });
   }
   function change(key, quantity) { setCart((current) => setFurnitureCartQuantity(current, key, quantity)); }
   function remove(key) { setCart((current) => removeFurnitureCartItem(current, key)); }
@@ -65,8 +86,9 @@ export default function FurnitureExperience({ products, currency = "ETB", locale
 
   const message = [
     `Hello ${brandName}, I'd like to enquire about these furniture items:`,
-    ...cart.map((item) => `${item.quantity} × ${item.name} (${[item.material, item.color, item.size].filter(Boolean).join(", ")}) — ${money(item.price * item.quantity)}`),
+    ...cart.map((item) => `${item.quantity} × ${item.name} (${[item.material, item.color, item.size, ...(item.optionLabels || [])].filter(Boolean).join(", ")}) — ${money(item.price * item.quantity)}`),
     `Estimated subtotal: ${money(totals.subtotal)}`,
+    ...(qualifiesForFreeDelivery ? ["Free delivery threshold reached."] : freeThreshold > 0 ? [`Add ${money(freeThreshold - totals.subtotal)} to qualify for free delivery.`] : []),
     "Please confirm availability and delivery."
   ].join("\n");
   const enquiryUrl = buildFurnitureEnquiryUrl(whatsappNumber, message);
@@ -87,11 +109,11 @@ export default function FurnitureExperience({ products, currency = "ETB", locale
         return <article className="furniture-product-card" key={product.id}>
           <div className={`furniture-product-photo tone-${product.tone || "sand"}`}>
             <Link href={productHref} aria-label={`View ${product.name}`}><Image src={product.image} alt={product.name} fill sizes="(max-width: 700px) 90vw, 25vw"/></Link>
-            <span>{product.label}</span>
+            <span>{product.label}</span>{product.deliveryEligible === false && <small className="furniture-pickup-only">Pickup only</small>}
             <button type="button" className={`furniture-wishlist-button ${saved ? "saved" : ""}`} onClick={() => toggleWishlist(product.id)} aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`} aria-pressed={saved}>{saved ? "♥" : "♡"}</button>
           </div>
           <div className="furniture-product-meta"><div><small>{product.category}</small><h3><Link href={productHref}>{product.name}</Link></h3></div><strong>{money(product.price)}</strong></div>
-          {product.stock === 0 ? <button className="furniture-add-button" type="button" disabled>Currently unavailable</button> : <button className="furniture-add-button" type="button" onClick={() => add(product)}>Add to enquiry bag <span>↗</span></button>}
+          {product.stock === 0 || product.inStock === false ? <button className="furniture-add-button" type="button" disabled>Currently unavailable</button> : (product.variants?.length > 1 || product.options?.length > 0) ? <Link className="furniture-add-button" href={productHref}>Choose variant / options <span>↗</span></Link> : <button className="furniture-add-button" type="button" onClick={() => add(product)}>Add to enquiry bag <span>↗</span></button>}
         </article>;
       })}
     </div>
@@ -104,9 +126,9 @@ export default function FurnitureExperience({ products, currency = "ETB", locale
           <strong>{money(item.price * item.quantity)}</strong><button className="furniture-remove-line" type="button" onClick={() => remove(item.key || item.id)} aria-label={`Remove ${item.name} line`}>Remove</button>
         </li>)}</ul>}
       </div>
-      <div className="furniture-cart-total"><span>Estimated total</span><strong>{money(totals.subtotal)}</strong><small>Final pricing, stock and delivery will be confirmed by the store.</small>
+      <div className="furniture-cart-total"><span>Estimated subtotal</span><strong>{money(totals.subtotal)}</strong>{belowMinimum && <small className="furniture-rule-alert">Minimum order: {money(minimum)}. Add {money(minimum - totals.subtotal)} to continue.</small>}{freeThreshold > 0 && <small className="furniture-rule-note">{qualifiesForFreeDelivery ? "Free delivery threshold reached." : "Add " + money(freeThreshold - totals.subtotal) + " to qualify for free delivery."}</small>}<small>Final pricing, stock and delivery will be confirmed by the store.</small>
         <Link className={`furniture-button dark ${cart.length ? "" : "disabled"}`} href={cart.length ? checkoutPath : "#shop"} aria-disabled={!cart.length}>Review enquiry ↗</Link>
-        {cart.length > 0 && enquiryUrl && <a className="furniture-underlink" href={enquiryUrl} target="_blank" rel="noreferrer">Send list directly on WhatsApp ↗</a>}
+        {cart.length > 0 && !belowMinimum && enquiryUrl && <a className="furniture-underlink" href={enquiryUrl} target="_blank" rel="noreferrer">Send list directly on WhatsApp ↗</a>}
       </div>
     </div>
   </div>;

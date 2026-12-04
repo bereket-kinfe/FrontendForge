@@ -6,6 +6,7 @@ import WebsiteCanvasPreview from "@/components/forge/builder/WebsiteCanvasPrevie
 import SectionInspector from "@/components/forge/builder/SectionInspector";
 import DesignVersionsPanel from "@/components/forge/builder/DesignVersionsPanel";
 import ActualClientPreview from "@/components/forge/builder/ActualClientPreview";
+import CatalogEditor from "@/components/forge/builder/CatalogEditor";
 
 export default function BuilderWorkspace(props) {
   const {
@@ -48,6 +49,8 @@ export default function BuilderWorkspace(props) {
     canRedo,
     catalogText,
     setCatalogText,
+    products,
+    updateProducts,
     integrationOptions,
     integrations,
     updateIntegration,
@@ -272,6 +275,7 @@ export default function BuilderWorkspace(props) {
                         orderedSections={orderedSections}
                         sectionOptions={sectionOptions}
                         catalogText={catalogText}
+                        products={products}
                         sectionContent={sectionContent}
                         sectionStyles={sectionStyles}
                         activeSection={activeSection}
@@ -281,16 +285,17 @@ export default function BuilderWorkspace(props) {
                       />
                     </div>
 
-                    <div className="forge-v3-subhead">
-                      <div><h4>Product & catalog data</h4><p>Changes here are reflected immediately in the preview canvas.</p></div>
-                    </div>
-                    <label className="forge-v3-textarea-label">
-                      Catalog rows *
-                      <textarea className="forge-v3-catalog" rows={8} value={catalogText} onChange={(e) => setCatalogText(e.target.value)} spellCheck="false"/>
-                    </label>
-                    <div className="forge-v3-tip">
-                      <strong>Format:</strong> <code>Name | Category | Description | Price | Size:extra price | Add-on:extra price | Image path (optional)</code>
-                    </div>
+                    <CatalogEditor
+                      products={products}
+                      onChange={updateProducts}
+                      currency={form.currency || "ETB"}
+                      business={{
+                        deliveryFee: form.deliveryFee,
+                        minimumOrderValue: form.minimumOrderValue,
+                        freeDeliveryThreshold: form.freeDeliveryThreshold
+                      }}
+                      onBusinessChange={updateForm}
+                    />
                   </div>
                 )}
 

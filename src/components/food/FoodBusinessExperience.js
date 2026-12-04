@@ -15,7 +15,7 @@ export default function FoodBusinessExperience({ business }) {
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
-  const [fulfillment, setFulfillment] = useState("delivery");
+  const [fulfillment, setFulfillment] = useState(business.fulfillment?.includes("delivery") ? "delivery" : "pickup");
   const [customer, setCustomer] = useState({ name: "", phone: "", address: "", note: "", payment: "Cash on delivery / pickup" });
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [message, setMessage] = useState("");
@@ -36,9 +36,15 @@ export default function FoodBusinessExperience({ business }) {
   const filteredProducts = useMemo(() => category === "All" ? business.products : business.products.filter((product) => product.category === category), [business.products, category]);
   const count = getCartCount(cart);
   const subtotal = getCartTotal(cart);
-  const deliveryFee = fulfillment === "delivery" ? business.deliveryFee || 0 : 0;
+  const minimumOrderValue = Math.max(0, Number(business.minimumOrderValue || 0));
+  const freeDeliveryThreshold = Math.max(0, Number(business.freeDeliveryThreshold || 0));
+  const belowMinimum = minimumOrderValue > 0 && subtotal > 0 && subtotal < minimumOrderValue;
+  const pickupOnly = cart.some((item) => item.deliveryEligible === false);
+  const hasFreeDelivery = fulfillment === "delivery" && freeDeliveryThreshold > 0 && subtotal >= freeDeliveryThreshold;
+  const deliveryFee = fulfillment === "delivery" && !hasFreeDelivery ? business.deliveryFee || 0 : 0;
   const total = subtotal + deliveryFee;
   const availableFulfillment = business.fulfillment || ["pickup", "delivery"];
+  useEffect(() => { if (pickupOnly) setFulfillment("pickup"); }, [pickupOnly]);
   const currency = business.currency || "ETB";
 
   function openCartPanel() {
@@ -50,13 +56,24 @@ export default function FoodBusinessExperience({ business }) {
   }
 
   function addItem(item) {
-    setCart((current) => addOrIncrementCartItem(current, item));
-    setMessage(`${item.name} added to your order.`);
+    setCart((current) => {
+      const existing = current.find((entry) => entry.id === item.id);
+      if (item.trackStock && Number(existing?.quantity || 0) + Number(item.quantity || 1) > Number(item.stock || 0)) {
+        setMessage(`Only ${Number(item.stock || 0)} unit(s) are available for this variant.`);
+        return current;
+      }
+      setMessage(`${item.name} added to your order.`);
+      return addOrIncrementCartItem(current, item);
+    });
     setCartOpen(true);
   }
 
   function updateQuantity(id, quantity) {
-    setCart((current) => setCartItemQuantity(current, id, quantity));
+    setCart((current) => {
+      const item = current.find((entry) => entry.id === id);
+      const safeQuantity = item?.trackStock ? Math.min(quantity, Number(item.stock || 0)) : quantity;
+      return setCartItemQuantity(current, id, safeQuantity);
+    });
   }
 
   function sendOrder(event) {
@@ -64,6 +81,8 @@ export default function FoodBusinessExperience({ business }) {
     setMessage("");
     setWhatsappUrl("");
     if (!cart.length) { setMessage("Add at least one item before checking out."); return; }
+    if (belowMinimum) { setMessage(`The minimum order is ${money(minimumOrderValue, currency, business.locale)}. Add ${money(minimumOrderValue - subtotal, currency, business.locale)} more.`); return; }
+    if (fulfillment === "delivery" && pickupOnly) { setMessage("Your basket contains a pickup-only item. Choose pickup."); return; }
     if (fulfillment === "delivery" && !customer.address.trim()) { setMessage("Please add your delivery address."); return; }
     const phone = String(business.whatsapp || business.phone || "").replace(/\D/g, "");
     if (!phone) { setMessage("The business owner needs to add a WhatsApp number in the food business configuration."); return; }
@@ -76,7 +95,7 @@ export default function FoodBusinessExperience({ business }) {
       `Hello ${business.name}! I'd like to place an order:`, "", ...lines, "",
       `Subtotal: ${money(subtotal, currency, business.locale)}`,
       `Fulfillment: ${fulfillment === "delivery" ? "Delivery" : "Pickup"}`,
-      ...(fulfillment === "delivery" ? [`Delivery fee: ${money(deliveryFee, currency, business.locale)}`, `Address: ${customer.address}`] : []),
+      ...(fulfillment === "delivery" ? [`Delivery fee: ${hasFreeDelivery ? "Free" : money(deliveryFee, currency, business.locale)}`, `Address: ${customer.address}`] : []),
       `Total: ${money(total, currency, business.locale)}`, `Payment preference: ${customer.payment}`,
       `Name: ${customer.name}`, `Phone: ${customer.phone}`,
       ...(customer.note.trim() ? [`Order note: ${customer.note.trim()}`] : []),
@@ -115,17 +134,17 @@ export default function FoodBusinessExperience({ business }) {
         <aside className={`food-order-panel ${cartOpen ? "is-open" : ""}`} aria-label="Your order">
           <div className="food-order-panel-head"><div><span className="food-kicker">YOUR SELECTION</span><h3>Your order <span>{count}</span></h3></div><button type="button" className="food-close-cart" onClick={() => setCartOpen(false)} aria-label="Close order panel">×</button></div>
           {cart.length === 0 ? <div className="food-empty-cart"><span>🛍️</span><strong>Your order is waiting</strong><p>Add something delicious from the menu to get started.</p></div> : <>
-            <div className="food-cart-items">{cart.map((item) => <div className="food-cart-item" key={item.id}><div className="food-cart-item-icon">{item.emoji || "🍽️"}</div><div className="food-cart-item-info"><strong>{item.name}</strong><small>{[item.sizeLabel, ...(item.addonLabels || [])].filter(Boolean).join(" · ")}</small><b>{money(item.unitPrice * item.quantity, currency, business.locale)}</b><div className="food-quantity-control"><button type="button" onClick={() => updateQuantity(item.id, item.quantity - 1)} aria-label={`Decrease ${item.name} quantity`}>−</button><span>{item.quantity}</span><button type="button" onClick={() => updateQuantity(item.id, item.quantity + 1)} aria-label={`Increase ${item.name} quantity`}>＋</button><button type="button" className="food-remove-item" onClick={() => setCart((current) => removeCartItem(current, item.id))}>Remove</button></div></div></div>)}</div>
-            <div className="food-totals"><div><span>Subtotal</span><strong>{money(subtotal, currency, business.locale)}</strong></div><div><span>{business.deliveryLabel || "Delivery"}</span><strong>{fulfillment === "delivery" ? money(deliveryFee, currency, business.locale) : "Free / pickup"}</strong></div><div className="food-grand-total"><span>Total</span><strong>{money(total, currency, business.locale)}</strong></div></div>
+            <div className="food-cart-items">{cart.map((item) => <div className="food-cart-item" key={item.id}><div className="food-cart-item-icon">{item.emoji || "🍽️"}</div><div className="food-cart-item-info"><strong>{item.name}</strong><small>{[item.sizeLabel, ...(item.addonLabels || [])].filter(Boolean).join(" · ")}</small><b>{money(item.unitPrice * item.quantity, currency, business.locale)}</b><div className="food-quantity-control"><button type="button" onClick={() => updateQuantity(item.id, item.quantity - 1)} aria-label={`Decrease ${item.name} quantity`}>−</button><span>{item.quantity}</span><button type="button" disabled={item.trackStock && item.quantity >= item.stock} onClick={() => updateQuantity(item.id, item.quantity + 1)} aria-label={`Increase ${item.name} quantity`}>＋</button><button type="button" className="food-remove-item" onClick={() => setCart((current) => removeCartItem(current, item.id))}>Remove</button></div></div></div>)}</div>
+            <div className="food-totals"><div><span>Subtotal</span><strong>{money(subtotal, currency, business.locale)}</strong></div><div><span>{business.deliveryLabel || "Delivery"}</span><strong>{fulfillment === "delivery" ? (hasFreeDelivery ? "Free" : money(deliveryFee, currency, business.locale)) : "Free / pickup"}</strong></div>{freeDeliveryThreshold > 0 && fulfillment === "delivery" && <small className="food-order-rule-note">{hasFreeDelivery ? "Free delivery threshold reached." : `Add ${money(freeDeliveryThreshold - subtotal, currency, business.locale)} to qualify for free delivery.`}</small>}{belowMinimum && <small className="food-order-rule-alert">Minimum order: {money(minimumOrderValue, currency, business.locale)}. Add {money(minimumOrderValue - subtotal, currency, business.locale)} to continue.</small>}<div className="food-grand-total"><span>Total</span><strong>{money(total, currency, business.locale)}</strong></div></div>
             <form className="food-checkout-form" onSubmit={sendOrder}>
               <h4>Where should we send it?</h4>
-              <div className="food-fulfillment-toggle">{availableFulfillment.includes("delivery") && <button type="button" className={fulfillment === "delivery" ? "active" : ""} onClick={() => setFulfillment("delivery")}>Delivery</button>}{availableFulfillment.includes("pickup") && <button type="button" className={fulfillment === "pickup" ? "active" : ""} onClick={() => setFulfillment("pickup")}>Pickup</button>}</div>
+              <div className="food-fulfillment-toggle">{availableFulfillment.includes("delivery") && <button type="button" className={fulfillment === "delivery" ? "active" : ""} onClick={() => setFulfillment("delivery")} disabled={pickupOnly}>Delivery</button>}{availableFulfillment.includes("pickup") && <button type="button" className={fulfillment === "pickup" ? "active" : ""} onClick={() => setFulfillment("pickup")}>Pickup</button>}</div>
               <label>Your name<input required value={customer.name} onChange={(event) => setCustomer({ ...customer, name: event.target.value })} placeholder="Full name" autoComplete="name"/></label>
               <label>Phone number<input required type="tel" value={customer.phone} onChange={(event) => setCustomer({ ...customer, phone: event.target.value })} placeholder="Your phone number" autoComplete="tel"/></label>
               {fulfillment === "delivery" && <label>Delivery address<input required value={customer.address} onChange={(event) => setCustomer({ ...customer, address: event.target.value })} placeholder="Area, street, building" autoComplete="street-address"/></label>}
               <label>Payment preference<select value={customer.payment} onChange={(event) => setCustomer({ ...customer, payment: event.target.value })}><option>Cash on delivery / pickup</option><option>Bank transfer (confirm with business)</option><option>Pay at counter</option></select></label>
               <label>Order note (optional)<textarea value={customer.note} onChange={(event) => setCustomer({ ...customer, note: event.target.value })} placeholder="Delivery instructions or preferences" rows={2}/></label>
-              <button type="submit" className="food-submit-order" style={{ background: business.theme.primary }}>Continue with WhatsApp <span>↗</span></button>
+              <button type="submit" className="food-submit-order" style={{ background: business.theme.primary }} disabled={!hydrated || belowMinimum || !cart.length}>Continue with WhatsApp <span>↗</span></button>
               {whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noreferrer" className="food-fallback-link">WhatsApp did not open? Tap here to continue.</a>}
               <p className="food-checkout-disclaimer">This demo prepares an order message in WhatsApp. The business must confirm availability, delivery, and payment directly with you.</p>
             </form>
