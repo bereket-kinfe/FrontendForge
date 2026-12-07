@@ -277,7 +277,7 @@ ${config.orderEnabled ? `The ordering experience is enabled at \`/order/${config
 The project includes a Supabase/Postgres schema, public catalog/order API routes and a secured \`/admin\` workspace. These are deployment scaffolding until you create the Supabase project, apply the migrations and configure server environment variables.
 
 - Follow \`docs/DATABASE-SETUP.md\` to provision the store, owner account, RLS and API credentials.
-- Apply `supabase/migrations/0001_store_platform.sql`, `0002_order_permissions.sql` and `0003_structured_catalog_commerce.sql` in order in the Supabase SQL editor.
+- Apply \`supabase/migrations/0001_store_platform.sql\`, \`0002_order_permissions.sql\` and \`0003_structured_catalog_commerce.sql\` in order in the Supabase SQL editor.
 - Copy \`.env.client.example\` to \`.env.local\`; keep \`SUPABASE_SERVICE_ROLE_KEY\` server-side only.
 - Use \`/admin\` for authenticated product, inventory, order and store-profile operations after setup.
 
