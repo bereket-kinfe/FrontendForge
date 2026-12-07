@@ -108,6 +108,10 @@ export default function FurnitureCheckoutPage() {
     email: config.contact.email || "",
     currency: config.business.currency || "ETB",
     locale: config.business.locale || "en",
+    deliveryFee: config.business.deliveryFee || 0,
+    fulfillment: config.business.fulfillment || ["pickup"],
+    minimumOrderValue: config.business.minimumOrderValue || 0,
+    freeDeliveryThreshold: config.business.freeDeliveryThreshold || 0,
     deliveryNote: "Delivery fees, stock and lead times are confirmed by the showroom."
   };
   return <FurnitureCheckout store={store} cartStorageKey={"frontendforge:furniture-cart:" + config.slug} productBasePath="" />;
@@ -151,6 +155,8 @@ function makeBusiness(config) {
     hours: config.business.hours,
     fulfillment: config.business.fulfillment,
     deliveryFee: config.business.deliveryFee,
+    minimumOrderValue: config.business.minimumOrderValue || 0,
+    freeDeliveryThreshold: config.business.freeDeliveryThreshold || 0,
     deliveryLabel: "Delivery fee",
     theme: {
       background: config.theme.background, surface: config.theme.surface, text: config.theme.text,

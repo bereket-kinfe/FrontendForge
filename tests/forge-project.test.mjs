@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeForgePayload, parseCatalogText, slugify, makeIntegrationPlan } from "../src/lib/forge-project.mjs";
+import { makeFurnitureCheckoutSource, makeOrderDetailSource } from "../src/lib/forge/copy.mjs";
 
 const validInput = {
   template: "cafe",
@@ -276,4 +277,18 @@ test("structured product normalization rejects duplicate product and variant SKU
   assert.throws(() => normalizeForgePayload(input), /used more than once/);
   input.products[0].variants[0].sku = "SAMPLE-001-STD";
   assert.throws(() => normalizeForgePayload(input), /stock must be a whole number/);
+});
+
+
+test("generated furniture and food checkout routes forward every configured order rule", () => {
+  const furnitureSource = makeFurnitureCheckoutSource();
+  for (const field of ["deliveryFee", "fulfillment", "minimumOrderValue", "freeDeliveryThreshold"]) {
+    assert.ok(furnitureSource.includes(`${field}: config.business.${field}`), `Furniture checkout must forward ${field}.`);
+  }
+
+  const foodSource = makeOrderDetailSource();
+  assert.ok(foodSource.includes("deliveryFee: config.business.deliveryFee"));
+  assert.ok(foodSource.includes("fulfillment: config.business.fulfillment"));
+  assert.ok(foodSource.includes("minimumOrderValue: config.business.minimumOrderValue"));
+  assert.ok(foodSource.includes("freeDeliveryThreshold: config.business.freeDeliveryThreshold"));
 });
