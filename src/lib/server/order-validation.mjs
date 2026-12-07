@@ -1,6 +1,6 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const OPTION_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const OPTION_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 const cut = (value, max) => String(value ?? "").trim().slice(0, max);
 
 function normalizeSelectedOptions(value) {
@@ -9,14 +9,14 @@ function normalizeSelectedOptions(value) {
   if (entries.length > 12) return { ok: false, options: {} };
   const options = {};
   for (const [keyInput, selected] of entries) {
-    const key = cut(keyInput, 70).toLowerCase();
+    const key = cut(keyInput, 70);
     if (!OPTION_KEY.test(key)) return { ok: false, options: {} };
     if (typeof selected === "string") {
-      const item = cut(selected, 70).toLowerCase();
+      const item = cut(selected, 70);
       if (!OPTION_KEY.test(item)) return { ok: false, options: {} };
       options[key] = item;
-    } else if (Array.isArray(selected) && selected.length <= 30 && selected.every((item) => typeof item === "string" && OPTION_KEY.test(cut(item, 70).toLowerCase()))) {
-      options[key] = [...new Set(selected.map((item) => cut(item, 70).toLowerCase()))];
+    } else if (Array.isArray(selected) && selected.length <= 30 && selected.every((item) => typeof item === "string" && OPTION_KEY.test(cut(item, 70)))) {
+      options[key] = [...new Set(selected.map((item) => cut(item, 70)))];
     } else {
       return { ok: false, options: {} };
     }
