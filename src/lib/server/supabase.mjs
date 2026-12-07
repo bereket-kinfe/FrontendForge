@@ -70,7 +70,7 @@ export async function authorizeStore(request, storeSlug, roles = ["owner", "admi
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(safeSlug)) return { ok: false, status: 400, error: "A valid store slug is required." };
   if (!isSupabaseAdminConfigured()) return { ok: false, status: 503, error: "Server-side Supabase configuration is incomplete." };
   try {
-    const stores = await supabaseRequest(`/rest/v1/stores?slug=eq.${encodeURIComponent(safeSlug)}&select=id,slug,name,currency,delivery_fee,delivery_enabled,is_active&limit=1`, { admin: true });
+    const stores = await supabaseRequest(`/rest/v1/stores?slug=eq.${encodeURIComponent(safeSlug)}&select=id,slug,name,currency,delivery_fee,delivery_enabled,pickup_enabled,minimum_order_value,free_delivery_threshold,is_active&limit=1`, { admin: true });
     const store = stores?.[0];
     if (!store) return { ok: false, status: 404, error: "Store not found." };
     const members = await supabaseRequest(`/rest/v1/store_members?store_id=eq.${store.id}&user_id=eq.${auth.user.id}&select=role&limit=1`, { admin: true });

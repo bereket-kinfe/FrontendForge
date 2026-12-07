@@ -62,6 +62,7 @@ export function normalizeCatalogProducts(input = []) {
         : [{ id: "standard", label: "Standard", price, stock: null, enabled: true }];
 
     if (rawVariants.length > 40) throw new Error(`${name} can have up to 40 variants.`);
+    const variantIds = new Set();
     const variants = rawVariants.map((item, variantIndex) => {
       const variant = item && typeof item === "object" ? item : {};
       const label = clean(variant.label || variant.name, 70) || `Variant ${variantIndex + 1}`;
@@ -72,8 +73,11 @@ export function normalizeCatalogProducts(input = []) {
         seenSkus,
         `Variant SKU for ${name}`
       );
+      const id = slug(variant.id || label) || `variant-${variantIndex + 1}`;
+      if (variantIds.has(id)) throw new Error(`Variant ID "${id}" is duplicated for ${name}.`);
+      variantIds.add(id);
       return {
-        id: slug(variant.id || label) || `variant-${variantIndex + 1}`,
+        id,
         label,
         sku: variantSku,
         price: priceValue(variant.price ?? price, `Price for ${name} / ${label}`),
@@ -87,17 +91,28 @@ export function normalizeCatalogProducts(input = []) {
       rawGroups = [{ id: "extras", name: "Optional extras", selection: "multiple", required: false, values: product.addons }];
     }
     if (rawGroups.length > 12) throw new Error(`${name} can have up to 12 option groups.`);
+    const optionGroupIds = new Set();
     const options = rawGroups.map((group, groupIndex) => {
       const optionGroup = group && typeof group === "object" ? group : {};
       const groupName = clean(optionGroup.name || optionGroup.label, 70) || `Options ${groupIndex + 1}`;
-      const values = (Array.isArray(optionGroup.values) ? optionGroup.values : []).slice(0, 30).map((value, valueIndex) => ({
+      const groupId = slug(optionGroup.id || groupName) || `options-${groupIndex + 1}`;
+      if (optionGroupIds.has(groupId)) throw new Error(`Option group ID "${groupId}" is duplicated for ${name}.`);
+      optionGroupIds.add(groupId);
+      const rawValues = Array.isArray(optionGroup.values) ? optionGroup.values : [];
+      if (rawValues.length > 30) throw new Error(`Option group "${groupName}" for ${name} can have up to 30 values.`);
+      const valueIds = new Set();
+      const values = rawValues.map((value, valueIndex) => ({
         id: slug(value?.id || value?.label) || `choice-${valueIndex + 1}`,
         label: clean(value?.label, 70),
         price: priceValue(value?.price ?? 0, `Option price for ${groupName}`)
       })).filter((value) => value.label);
       if (!values.length) throw new Error(`Option group "${groupName}" for ${name} needs at least one value.`);
+      for (const value of values) {
+        if (valueIds.has(value.id)) throw new Error(`Option value ID "${value.id}" is duplicated in "${groupName}".`);
+        valueIds.add(value.id);
+      }
       return {
-        id: slug(optionGroup.id || groupName) || `options-${groupIndex + 1}`,
+        id: groupId,
         name: groupName,
         selection: optionGroup.selection === "single" ? "single" : "multiple",
         required: Boolean(optionGroup.required),

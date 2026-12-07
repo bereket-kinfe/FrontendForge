@@ -65,3 +65,28 @@ test("creates a valid starter product draft with independent product and variant
   assert.equal(product.variants[0].sku, "ITEM-003-STD");
   assert.equal(product.variants[0].stock, null);
 });
+
+test("rejects duplicate variant IDs, option group IDs and option value IDs", () => {
+  assert.throws(() => normalizeCatalogProducts([{
+    name: "Chair", sku: "CHAIR-1", price: 100,
+    variants: [
+      { id: "oak", label: "Oak", sku: "CHAIR-1-OAK", price: 100 },
+      { id: "oak", label: "Oak second", sku: "CHAIR-1-OAK-2", price: 110 }
+    ]
+  }]), /Variant ID "oak" is duplicated/);
+
+  assert.throws(() => normalizeCatalogProducts([{
+    name: "Chair", sku: "CHAIR-2", price: 100,
+    options: [
+      { id: "finish", name: "Finish", values: [{ id: "matte", label: "Matte" }] },
+      { id: "finish", name: "Other finish", values: [{ id: "gloss", label: "Gloss" }] }
+    ]
+  }]), /Option group ID "finish" is duplicated/);
+
+  assert.throws(() => normalizeCatalogProducts([{
+    name: "Chair", sku: "CHAIR-3", price: 100,
+    options: [
+      { id: "finish", name: "Finish", values: [{ id: "matte", label: "Matte" }, { id: "matte", label: "Matte duplicate" }] }
+    ]
+  }]), /Option value ID "matte" is duplicated/);
+});

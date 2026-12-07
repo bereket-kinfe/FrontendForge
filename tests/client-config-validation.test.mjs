@@ -59,3 +59,62 @@ test("editor leaves integrations, order setting and project identity unchanged",
   assert.equal(result.config.orderEnabled, true);
   assert.equal(result.config.integrations.payment.provider, "Not selected");
 });
+
+test("client editor preserves structured variant SKU, full price, stock, enable state and delivery eligibility", () => {
+  const current = structuredClone(base);
+  const incoming = structuredClone(base);
+  incoming.products[0] = {
+    ...incoming.products[0],
+    sku: "MIRA-001",
+    deliveryEligible: false,
+    variants: [
+      { id: "natural-oak", label: "Natural oak", sku: "MIRA-001-OAK", price: 24900, stock: 3, enabled: true },
+      { id: "black-oak", label: "Black oak", sku: "MIRA-001-BLK", price: 27900, stock: 0, enabled: false }
+    ],
+    options: [
+      { id: "finish", name: "Finish", selection: "single", required: true, values: [
+        { id: "matte", label: "Matte", price: 0 }, { id: "gloss", label: "Gloss", price: 900 }
+      ] }
+    ]
+  };
+  const result = validateClientEditableConfig(current, incoming);
+  assert.equal(result.ok, true);
+  const product = result.config.products[0];
+  assert.equal(product.sku, "MIRA-001");
+  assert.equal(product.deliveryEligible, false);
+  assert.deepEqual(product.variants, incoming.products[0].variants);
+  assert.equal(product.options[0].required, true);
+  assert.equal(product.sizes[1].stock, 0);
+  assert.equal(product.sizes[1].enabled, false);
+  assert.equal(product.addons[1].price, 900);
+  assert.equal("_variantsJsonError" in product, false);
+  assert.equal("_optionsJsonError" in product, false);
+});
+
+test("client editor converts legacy sizes and addons into structured variants and option groups", () => {
+  const incoming = structuredClone(base);
+  delete incoming.products[0].variants;
+  incoming.products[0].sizes = [{ id: "wide", label: "Wide", price: 1200 }];
+  incoming.products[0].addons = [{ id: "extra-cushion", label: "Extra cushion", price: 800 }];
+  const result = validateClientEditableConfig(base, incoming);
+  assert.equal(result.ok, true);
+  assert.equal(result.config.products[0].variants[0].price, 26100);
+  assert.equal(result.config.products[0].options[0].id, "extras");
+  assert.equal(result.config.products[0].options[0].values[0].id, "extra-cushion");
+});
+
+test("client editor rejects invalid structured stock, duplicate SKUs and invalid JSON edits", () => {
+  const incoming = structuredClone(base);
+  incoming.products[0].sku = "MIRA-001";
+  incoming.products[0].variants = [
+    { id: "oak", label: "Oak", sku: "MIRA-001-OAK", price: 24900, stock: -1 },
+    { id: "dark", label: "Dark", sku: "MIRA-001-OAK", price: 25900, stock: 2 }
+  ];
+  const result = validateClientEditableConfig(base, incoming);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((item) => item.includes("Stock for Mira Chair")));
+  assert.ok(result.errors.some((item) => item.includes("SKU \"MIRA-001-OAK\" is used more than once")));
+  const invalidJson = structuredClone(base);
+  invalidJson.products[0]._variantsJsonError = true;
+  assert.equal(validateClientEditableConfig(base, invalidJson).ok, false);
+});

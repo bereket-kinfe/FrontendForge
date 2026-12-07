@@ -90,7 +90,7 @@ test("retail and furniture add-to-bag controls respond", async ({ page }) => {
     if (await chooseOptions.count()) {
       await chooseOptions.click();
       await expect(page.getByRole("heading", { name: product.name })).toBeVisible();
-      await page.getByRole("button", { name: /add to enquiry bag/i }).click();
+      await page.getByRole("button", { name: /add to enquiry bag/i }).first().click();
       await page.getByRole("link", { name: /continue to enquiry/i }).click();
       await expect(page).toHaveURL(/\/checkout$/);
       await expect(page.locator(".furniture-checkout")).toContainText(product.name);
@@ -141,7 +141,7 @@ test("generated furniture checkout enforces minimum order, delivery fee and free
   const card = page.locator(".furniture-product-card").filter({ hasText: product.name });
   await card.getByRole("link", { name: "View " + product.name }).click();
   await page.locator("#qty").fill("1");
-  await page.getByRole("button", { name: /add to enquiry bag/i }).click();
+  await page.getByRole("button", { name: /add to enquiry bag/i }).first().click();
   await page.getByRole("link", { name: /continue to enquiry/i }).click();
 
   const summary = page.locator(".furniture-checkout-summary");
@@ -149,7 +149,7 @@ test("generated furniture checkout enforces minimum order, delivery fee and free
   await expect(summary).toContainText(/Minimum order:/i);
   await expect(deliveryRow).toContainText(/150/);
 
-  const addOne = summary.getByRole("button", { name: "Add one " + product.name });
+  const addOne = summary.getByRole("button", { name: "Increase " + product.name });
   await addOne.click();
   await expect(summary).not.toContainText(/Minimum order:/i);
   await expect(deliveryRow).toContainText(/150/);
@@ -181,11 +181,16 @@ test("generated food checkout applies minimum order, delivery fee and free deliv
   await expect(panel).toContainText(/Minimum order:/i);
   await expect(panel.locator(".food-submit-order")).toBeDisabled();
 
+  // On narrow screens the order panel overlays the menu; close it before adding
+  // the next item, then it reopens so the totals remain observable.
+  const closeMobilePanel = panel.getByRole("button", { name: "Close order panel" });
+  if (await closeMobilePanel.isVisible()) await closeMobilePanel.click();
   await burger.getByRole("button", { name: /add to order/i }).click();
   await expect(panel).not.toContainText(/Minimum order:/i);
   const deliveryRow = panel.locator(".food-totals > div").filter({ hasText: "Delivery fee" });
   await expect(deliveryRow).toContainText(/100/);
 
+  if (await closeMobilePanel.isVisible()) await closeMobilePanel.click();
   await burger.getByRole("button", { name: /add to order/i }).click();
   await expect(panel).toContainText("Free delivery threshold reached.");
   await expect(deliveryRow).toContainText("Free");

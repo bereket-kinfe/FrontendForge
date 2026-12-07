@@ -17,7 +17,7 @@ export async function GET(request) {
   const access = await authorizeStore(request, searchParams.get("storeSlug"));
   if (!access.ok) return json({ ok: false, error: access.error }, access.status);
   try {
-    const rows = await supabaseRequest(`/rest/v1/stores?id=eq.${access.store.id}&select=id,slug,name,tagline,description,address,opening_hours,locale,currency,delivery_fee,delivery_enabled,logo_url,hero_image_url,theme,contact&limit=1`, { admin: true });
+    const rows = await supabaseRequest(`/rest/v1/stores?id=eq.${access.store.id}&select=id,slug,name,tagline,description,address,opening_hours,locale,currency,delivery_fee,delivery_enabled,pickup_enabled,minimum_order_value,free_delivery_threshold,logo_url,hero_image_url,theme,contact&limit=1`, { admin: true });
     return json({ ok: true, store: rows?.[0] || null });
   } catch (error) { return json({ ok: false, error: error.message }, error.status || 502); }
 }
@@ -42,7 +42,19 @@ export async function PATCH(request) {
       if (!Number.isFinite(fee) || fee < 0) return json({ ok: false, error: "Delivery fee must be zero or greater." }, 400);
       updates.delivery_fee = fee;
     }
-    if ("delivery_enabled" in input) updates.delivery_enabled = Boolean(input.delivery_enabled);
+    for (const field of ["delivery_enabled", "pickup_enabled"]) {
+      if (field in input) {
+        if (typeof input[field] !== "boolean") return json({ ok: false, error: `${field.replaceAll("_", " ")} must be true or false.` }, 400);
+        updates[field] = input[field];
+      }
+    }
+    for (const field of ["minimum_order_value", "free_delivery_threshold"]) {
+      if (field in input) {
+        const amount = Number(input[field]);
+        if (!Number.isFinite(amount) || amount < 0) return json({ ok: false, error: `${field.replaceAll("_", " ")} must be zero or greater.` }, 400);
+        updates[field] = amount;
+      }
+    }
     for (const field of ["logo_url", "hero_image_url"]) if (field in input) {
       const value = safeUrl(input[field]);
       if (input[field] && !value) return json({ ok: false, error: `${field} must be a local path or safe HTTP(S) URL.` }, 400);

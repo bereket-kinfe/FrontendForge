@@ -15,12 +15,53 @@ function clone(value) {
 }
 
 function ProductEditor({ product, index, onChange, onRemove, onUpload }) {
-  const update = (key, value) => onChange(index, { ...product, [key]: value });
-  const serializeOptions = (items = []) => items.map((item) => `${item.label}:${item.price || 0}`).join(", ");
-  const parseOptions = (value) => value.split(",").map((entry, optionIndex) => {
-    const [label, price = "0"] = entry.split(":");
-    return { id: `${index}-${optionIndex}-${label.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, label: label.trim(), price: Number(price.trim()) || 0 };
-  }).filter((item) => item.label);
+  const initialVariants = Array.isArray(product.variants) && product.variants.length
+    ? product.variants
+    : Array.isArray(product.sizes) && product.sizes.length
+      ? product.sizes.map((item, variantIndex) => ({
+          id: item.id || `variant-${variantIndex + 1}`,
+          label: item.label || `Variant ${variantIndex + 1}`,
+          sku: item.sku || `${product.sku || product.id || "ITEM"}-${variantIndex + 1}`,
+          price: Number(product.price || 0) + Number(item.price || 0),
+          stock: item.stock ?? null,
+          enabled: item.enabled !== false
+        }))
+      : [{ id: "standard", label: "Standard", sku: `${product.sku || product.id || "ITEM"}-STD`, price: Number(product.price || 0), stock: null, enabled: true }];
+  const initialOptions = Array.isArray(product.options) && product.options.length
+    ? product.options
+    : Array.isArray(product.addons) && product.addons.length
+      ? [{ id: "extras", name: "Optional extras", selection: "multiple", required: false, values: product.addons }]
+      : [];
+  const [variantsJson, setVariantsJson] = useState(JSON.stringify(initialVariants, null, 2));
+  const [optionsJson, setOptionsJson] = useState(JSON.stringify(initialOptions, null, 2));
+
+  const update = (key, value) => {
+    if (key === "price" && value !== "" && Number.isFinite(Number(value))) {
+      const nextPrice = Number(value);
+      const previousPrice = Number(product.price || 0);
+      const delta = nextPrice - previousPrice;
+      const variants = initialVariants.map((variant) => ({
+        ...variant,
+        price: Math.max(0, Math.round((Number(variant.price ?? previousPrice) + delta) * 100) / 100)
+      }));
+      setVariantsJson(JSON.stringify(variants, null, 2));
+      onChange(index, { ...product, price: nextPrice, variants, _variantsJsonError: false });
+      return;
+    }
+    onChange(index, { ...product, [key]: value });
+  };
+
+  const updateStructuredJson = (key, raw, setDraft) => {
+    setDraft(raw);
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) throw new Error("must be a JSON array");
+      onChange(index, { ...product, [key]: parsed, [`_${key}JsonError`]: false });
+    } catch {
+      onChange(index, { ...product, [`_${key}JsonError`]: true });
+    }
+  };
+
   return (
     <article className="client-editor-product">
       <div className="client-editor-product-head">
@@ -29,16 +70,25 @@ function ProductEditor({ product, index, onChange, onRemove, onUpload }) {
       </div>
       <div className="client-editor-grid two">
         <label>Product name<input value={product.name || ""} onChange={(e) => update("name", e.target.value)} /></label>
+        <label>Product SKU<input value={product.sku || ""} onChange={(e) => update("sku", e.target.value)} placeholder="CHAIR-001" /></label>
         <label>Category<input value={product.category || ""} onChange={(e) => update("category", e.target.value)} /></label>
-        <label>Price<input type="number" min="0" step="0.01" value={product.price ?? 0} onChange={(e) => update("price", e.target.value === "" ? "" : Number(e.target.value))} /></label>
+        <label>Base / fallback price<input type="number" min="0" step="0.01" value={product.price ?? 0} onChange={(e) => update("price", e.target.value === "" ? "" : Number(e.target.value))} /></label>
         <label>Image URL or local path<input value={product.image || ""} onChange={(e) => update("image", e.target.value)} placeholder="/images/product.webp" /><span className="client-editor-upload"><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => onUpload(e.target.files?.[0], (value) => update("image", value))}/><small>Upload product photo</small></span></label>
         <label className="span-two">Description<textarea rows="2" value={product.description || ""} onChange={(e) => update("description", e.target.value)} /></label>
         <label>Materials<input value={product.materials || ""} onChange={(e) => update("materials", e.target.value)} /></label>
         <label>Dimensions<input value={product.dimensions || ""} onChange={(e) => update("dimensions", e.target.value)} /></label>
-        <label className="span-two">Variants (label: extra price, comma separated)<input value={serializeOptions(product.sizes)} onChange={(e) => update("sizes", parseOptions(e.target.value))} placeholder="Standard:0, Wide:1200" /></label>
-        <label className="span-two">Add-ons (label: extra price, comma separated)<input value={serializeOptions(product.addons)} onChange={(e) => update("addons", parseOptions(e.target.value))} placeholder="Extra cushion:800, Gift wrap:150" /></label>
+        <label className="span-two">Variants — JSON array with id, label, SKU, full price, stock and enabled state
+          <textarea rows="8" spellCheck="false" value={variantsJson} aria-invalid={Boolean(product._variantsJsonError)} onChange={(e) => updateStructuredJson("variants", e.target.value, setVariantsJson)} />
+          <small>Use stock: null for untracked inventory. A variant price is the final unit price, not an extra charge.</small>
+        </label>
+        <label className="span-two">Option groups — JSON array with required / optional choices and prices
+          <textarea rows="8" spellCheck="false" value={optionsJson} aria-invalid={Boolean(product._optionsJsonError)} onChange={(e) => updateStructuredJson("options", e.target.value, setOptionsJson)} />
+          <small>Each group uses selection: "single" or "multiple" and contains a values array.</small>
+        </label>
         <label className="span-two">Alt text<input value={product.alt || ""} onChange={(e) => update("alt", e.target.value)} /></label>
         <label className="client-editor-check"><input type="checkbox" checked={product.inStock !== false} onChange={(e) => update("inStock", e.target.checked)} /> Available / in stock</label>
+        <label className="client-editor-check"><input type="checkbox" checked={product.deliveryEligible !== false} onChange={(e) => update("deliveryEligible", e.target.checked)} /> Eligible for delivery</label>
+        {(product._variantsJsonError || product._optionsJsonError) && <p className="span-two" role="alert">One or more catalog fields are not valid JSON arrays. Correct them before saving.</p>}
       </div>
     </article>
   );
@@ -76,10 +126,19 @@ export default function ClientConfigEditor() {
   const updateGroup = (group, key, value) => setConfig((current) => ({ ...current, [group]: { ...current[group], [key]: value } }));
   const updateProduct = (index, product) => setConfig((current) => ({ ...current, products: current.products.map((item, i) => i === index ? product : item) }));
   const removeProduct = (index) => setConfig((current) => ({ ...current, products: current.products.filter((_, i) => i !== index) }));
-  const addProduct = () => setConfig((current) => ({
-    ...current,
-    products: [...current.products, { id: `new-product-${Date.now()}`, name: "New product", category: "Featured", description: "", price: 0, image: "", alt: "New product", sizes: [{ id: "standard", label: "Standard", price: 0 }], addons: [], inStock: true }]
-  }));
+  const addProduct = () => setConfig((current) => {
+    const stamp = Date.now();
+    const sku = `ITEM-${stamp}`;
+    return {
+      ...current,
+      products: [...current.products, {
+        id: `new-product-${stamp}`, name: "New product", sku, category: "Featured",
+        description: "", price: 0, image: "", alt: "New product", emoji: "✦",
+        deliveryEligible: true, variants: [{ id: "standard", label: "Standard", sku: `${sku}-STD`, price: 0, stock: null, enabled: true }],
+        options: [], sizes: [], addons: [], inStock: true
+      }]
+    };
+  });
 
   async function uploadAsset(file, onUploaded) {
     if (!file) return;

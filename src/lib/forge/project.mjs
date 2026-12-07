@@ -253,7 +253,7 @@ Only pages relevant to the selected niche are generated. Master demo routes and 
 
 ## Edit this client website locally
 
-Run \`npm run dev\` and open \`http://localhost:3000/studio\`. The local Client Website Editor lets you update brand copy, logo and hero images, palette, typography, layout styles, contact information, business hours, currency, delivery fee and products. Saving writes to \`src/config/client-project.json\`. The editor and API are local-development-only and are disabled in production.
+Run \`npm run dev\` and open \`http://localhost:3000/studio\`. The local Client Website Editor lets you update brand copy, logo and hero images, palette, typography, layout styles, contact information, business hours, currency, delivery fee, minimum order, free-delivery threshold, product variants, SKUs, variant stock, option groups and delivery eligibility. Saving writes to \`src/config/client-project.json\`. The editor and API are local-development-only and are disabled in production.
 
 Use the image upload controls (JPG, PNG, WebP or AVIF; maximum 8 MB) or place image files inside \`public/\` and use paths such as \`/images/hero.webp\`. Uploaded assets are stored in \`public/images/client-assets/\`.
 
@@ -277,7 +277,7 @@ ${config.orderEnabled ? `The ordering experience is enabled at \`/order/${config
 The project includes a Supabase/Postgres schema, public catalog/order API routes and a secured \`/admin\` workspace. These are deployment scaffolding until you create the Supabase project, apply the migrations and configure server environment variables.
 
 - Follow \`docs/DATABASE-SETUP.md\` to provision the store, owner account, RLS and API credentials.
-- Apply \`supabase/migrations/0001_store_platform.sql\` then \`0002_order_permissions.sql\` in the Supabase SQL editor.
+- Apply `supabase/migrations/0001_store_platform.sql`, `0002_order_permissions.sql` and `0003_structured_catalog_commerce.sql` in order in the Supabase SQL editor.
 - Copy \`.env.client.example\` to \`.env.local\`; keep \`SUPABASE_SERVICE_ROLE_KEY\` server-side only.
 - Use \`/admin\` for authenticated product, inventory, order and store-profile operations after setup.
 

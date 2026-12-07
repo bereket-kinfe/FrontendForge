@@ -1,6 +1,6 @@
 # Production store database setup (Supabase/Postgres)
 
-FrontendForge includes a multi-store Postgres schema, row-level security policies, public catalog/order endpoints and authenticated store-admin APIs. This is a deployable integration scaffold. It is not connected to a live Supabase project until you configure credentials and apply both migrations.
+FrontendForge includes a multi-store Postgres schema, row-level security policies, public catalog/order endpoints and authenticated store-admin APIs. This is a deployable integration scaffold. It is not connected to a live Supabase project until you configure credentials and apply all three migrations.
 
 ## 1. Create a Supabase project
 
@@ -15,8 +15,9 @@ Open the Supabase SQL Editor and run these files in order:
 
 1. `supabase/migrations/0001_store_platform.sql`
 2. `supabase/migrations/0002_order_permissions.sql`
+3. `supabase/migrations/0003_structured_catalog_commerce.sql`
 
-The schema creates stores, store members, products, orders and order items. RLS controls public catalog access and authenticated store membership. Public order creation is performed through a database RPC that recalculates totals from current database prices and checks tracked stock. Order confirmation reserves stock atomically. Payment gateway integration is intentionally not included.
+The schema creates stores, store members, products, product variants, orders and order items. RLS controls public catalog access and authenticated store membership. Migration 0003 adds variant SKUs, per-variant stock and prices, structured option groups, delivery eligibility, pickup enablement, minimum order values and free-delivery thresholds. Public checkout resolves variant and option prices from database records and ignores browser-supplied prices. Order confirmation decrements tracked inventory atomically; cancellation restores it. Pending orders do not reserve stock until confirmation, so businesses should monitor stock before confirming concurrent pending orders. Payment gateway integration is intentionally not included.
 
 Run the local migration structure check with:
 
@@ -102,7 +103,7 @@ Example order body:
 }
 ```
 
-Product IDs must be UUIDs from the database catalog. The API will reject arbitrary product IDs, invalid quantities, missing delivery addresses and invalid customer fields.
+Product IDs must be UUIDs from the database catalog. `variant_key` is the stable variant ID from `product_variants.variant_key`; omit it only when the product has one active variant. Option selections use group IDs and value IDs defined in `option_groups`; single-selection groups accept one string value ID and multi-selection groups accept an array. The database calculates the price from its own product, variant and option records, then enforces stock, fulfillment, delivery eligibility, minimum order and free-delivery rules. The API rejects browser-supplied prices and totals.
 
 ## 7. Operational security notes
 

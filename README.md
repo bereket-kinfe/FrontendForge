@@ -54,7 +54,7 @@ npm run build                   # production compile
 
 ## Scope and production boundaries
 
-The ecommerce, food and furniture starters include their own browser commerce flows (catalogs, filters, product pages, cart/wishlist where supported, and WhatsApp/email enquiry handoffs). The master also includes a Supabase/Postgres multi-store schema, public catalog/order API routes and authenticated admin APIs for server-side product, inventory, store-profile and order operations.
+The ecommerce, food and furniture starters include their own browser commerce flows (catalogs, filters, product pages, cart/wishlist where supported, and WhatsApp/email enquiry handoffs). The master also includes a Supabase/Postgres multi-store schema, public catalog/order API routes and authenticated admin APIs for server-side product, structured variant/option, inventory, fulfillment-rule, store-profile and order operations.
 
 The database/admin layer is deployable scaffolding, not a live connection: each client must create its own Supabase project/store, apply the included migrations, configure server-only credentials and verify its deployment. The existing template checkout UIs still use their enquiry handoff until they are explicitly connected to the database order API. Provider selections and public hosted URLs are setup records, not live API connections. No payment gateway is included.
 
@@ -74,7 +74,7 @@ Start at [docs/README.md](docs/README.md). The project map is [docs/architecture
 
 ## Release readiness and database-backed store administration
 
-FrontendForge now includes a Supabase/Postgres integration scaffold with RLS policies, public catalog/order endpoints, authenticated store membership checks, an `/admin` workspace, and store/product/order APIs. Follow `docs/operations/DATABASE-SETUP.md` and apply both SQL migrations before enabling the live store admin. Payment gateway support is intentionally not wired.
+FrontendForge now includes a Supabase/Postgres integration scaffold with RLS policies, public catalog/order endpoints, authenticated store membership checks, an `/admin` workspace, and store/product/order APIs. Follow `docs/operations/DATABASE-SETUP.md` and apply all three SQL migrations in order before enabling the live store admin. Payment gateway support is intentionally not wired.
 
 ### Complete quality checks
 

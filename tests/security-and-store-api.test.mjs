@@ -88,6 +88,7 @@ test("database migrations expose public catalog but protect orders and define st
   const fs = await import("node:fs/promises");
   const migration1 = await fs.readFile(new URL("../supabase/migrations/0001_store_platform.sql", import.meta.url), "utf8");
   const migration2 = await fs.readFile(new URL("../supabase/migrations/0002_order_permissions.sql", import.meta.url), "utf8");
+  const migration3 = await fs.readFile(new URL("../supabase/migrations/0003_structured_catalog_commerce.sql", import.meta.url), "utf8");
   assert.match(migration1, /create or replace function public\.create_store_order/);
   assert.match(migration1, /v_product\.price \* v_qty/);
   assert.match(migration1, /v_product\.stock < v_qty/);
@@ -95,4 +96,68 @@ test("database migrations expose public catalog but protect orders and define st
   assert.match(migration2, /revoke insert, update, delete on public\.orders from anon, authenticated/i);
   assert.match(migration2, /create or replace function public\.update_store_order_status/);
   assert.match(migration2, /grant execute on function public\.update_store_order_status\(uuid,text\) to authenticated/i);
+  assert.match(migration3, /create table if not exists public\.product_variants/i);
+  assert.match(migration3, /replace_store_product_catalog/i);
+  assert.match(migration3, /v_variant\.price/);
+  assert.match(migration3, /v_store\.minimum_order_value/);
+  assert.match(migration3, /v_store\.free_delivery_threshold/);
+  assert.match(migration3, /v_product\.delivery_eligible/);
+  assert.match(migration3, /product_variant_id/);
+  assert.match(migration3, /selected_option_snapshot/);
+  assert.match(migration3, /v_product_counts/);
+  assert.match(migration3, /v_variant_counts/);
+  assert.match(migration3, /variant_key not in/);
+});
+
+test("public order validation accepts a safe variant key and structured option selections but ignores prices", () => {
+  const validId = "123e4567-e89b-42d3-a456-426614174000";
+  const result = normalizePublicOrderPayload({
+    customer: { name: "Demo Customer", phone: "12345" },
+    items: [{
+      product_id: validId, variant_key: "natural-oak", quantity: 2,
+      options: { finish: "matte", extras: ["gift-wrap", "engraving"] },
+      unit_price: 0.01, line_total: 0.02
+    }],
+    total: 0.02
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.items, [{
+    product_id: validId, quantity: 2, options: { finish: "matte", extras: ["gift-wrap", "engraving"] }, variant_key: "natural-oak"
+  }]);
+  assert.equal("total" in result, false);
+  assert.equal(normalizePublicOrderPayload({
+    customer: { name: "Demo Customer", phone: "12345" },
+    items: [{ product_id: validId, variant_key: "../bad", quantity: 1 }]
+  }).ok, false);
+  assert.equal(normalizePublicOrderPayload({
+    customer: { name: "Demo Customer", phone: "12345" },
+    items: [{ product_id: validId, quantity: 1, options: { finish: { price: 0 } } }]
+  }).ok, false);
+});
+
+test("admin product API writes normalized variants, option groups and delivery eligibility", async () => {
+  const fs = await import("node:fs/promises");
+  const route = await fs.readFile(new URL("../src/app/api/admin/products/route.js", import.meta.url), "utf8");
+  assert.match(route, /replace_store_product_catalog/);
+  assert.match(route, /p_variants:\s*variantPayload\(catalog\.variants\)/);
+  assert.match(route, /p_option_groups:\s*catalog\.options/);
+  assert.match(route, /p_delivery_eligible:\s*deliveryEligible/);
+  assert.match(route, /product_variants\(id,variant_key,sku,label,price,stock,is_active,sort_order\)/);
+});
+
+test("admin store API exposes pickup, minimum order and free delivery settings", async () => {
+  const fs = await import("node:fs/promises");
+  const route = await fs.readFile(new URL("../src/app/api/admin/store/route.js", import.meta.url), "utf8");
+  for (const field of ["pickup_enabled", "minimum_order_value", "free_delivery_threshold"]) assert.ok(route.includes(field));
+});
+
+test("store admin exposes the structured catalog and fulfillment rule controls", async () => {
+  const fs = await import("node:fs/promises");
+  const workspace = await fs.readFile(new URL("../src/components/admin/AdminWorkspace.js", import.meta.url), "utf8");
+  for (const field of ["minimum_order_value", "free_delivery_threshold", "pickup_enabled", "delivery_enabled"]) {
+    assert.ok(workspace.includes(field), `Admin workspace should expose ${field}`);
+  }
+  assert.match(workspace, /Variants JSON/);
+  assert.match(workspace, /Option groups JSON/);
+  assert.match(workspace, /delivery_eligible/);
 });

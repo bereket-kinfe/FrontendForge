@@ -11,6 +11,10 @@ function text(value, max = 500) {
   return String(value ?? "").trim().slice(0, max);
 }
 
+function slug(value, max = 70) {
+  return text(value, max).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
 function localOrHttpsUrl(value, max = 1000) {
   const candidate = text(value, max);
   if (!candidate) return "";
@@ -30,17 +34,85 @@ function number(value, label, errors, min = 0, max = 1_000_000_000) {
     errors.push(`${label} must be a number between ${min} and ${max}.`);
     return min;
   }
-  return parsed;
+  return Math.round(parsed * 100) / 100;
 }
 
-function options(value, label, errors) {
-  if (!Array.isArray(value)) return [];
-  if (value.length > 30) errors.push(`${label} cannot contain more than 30 options.`);
-  return value.slice(0, 30).map((option, index) => ({
-    id: text(option?.id || `option-${index + 1}`, 70).toLowerCase().replace(/[^a-z0-9-]/g, "-") || `option-${index + 1}`,
-    label: text(option?.label, 60),
-    price: number(option?.price ?? 0, `${label} ${index + 1} price`, errors)
-  })).filter((option) => option.label);
+function skuValue(value, fallback, seen, label, errors) {
+  const sku = text(value, 48).toUpperCase().replace(/\s+/g, "-") || fallback;
+  if (!/^[A-Z0-9][A-Z0-9._/-]*$/.test(sku)) errors.push(`${label} must use letters, numbers, dots, underscores, slashes or hyphens.`);
+  if (seen.has(sku)) errors.push(`SKU "${sku}" is used more than once.`);
+  seen.add(sku);
+  return sku;
+}
+
+function normalizeVariants(product, name, basePrice, productSku, seenSkus, errors) {
+  const hasStructuredVariants = Array.isArray(product.variants) && product.variants.length > 0;
+  const legacySizes = Array.isArray(product.sizes) ? product.sizes : [];
+  const raw = hasStructuredVariants
+    ? product.variants
+    : legacySizes.length
+      ? legacySizes.map((item) => ({ ...item, price: basePrice + Number(item?.price || 0) }))
+      : [{ id: "standard", label: "Standard", price: basePrice, stock: null, enabled: true }];
+  if (raw.length > 40) errors.push(`${name} cannot contain more than 40 variants.`);
+  const variantIds = new Set();
+
+  return raw.slice(0, 40).map((variant, index) => {
+    const item = variant && typeof variant === "object" && !Array.isArray(variant) ? variant : {};
+    const label = text(item.label || item.name, 70) || `Variant ${index + 1}`;
+    const variantId = slug(item.id || label) || `variant-${index + 1}`;
+    if (variantIds.has(variantId)) errors.push(`Variant ID "${variantId}" is duplicated for ${name}.`);
+    variantIds.add(variantId);
+    const variantSku = skuValue(item.sku, `${productSku}-${slug(label, 18).toUpperCase().replace(/-/g, "") || index + 1}`, seenSkus, `SKU for ${name} / ${label}`, errors);
+    const price = number(item.price ?? basePrice, `Price for ${name} / ${label}`, errors);
+    let stock = null;
+    if (item.stock !== null && item.stock !== undefined && item.stock !== "") {
+      const parsed = Number(item.stock);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 2_000_000_000) errors.push(`Stock for ${name} / ${label} must be a non-negative whole number or blank for untracked stock.`);
+      else stock = parsed;
+    }
+    return { id: variantId, label, sku: variantSku, price, stock, enabled: item.enabled !== false };
+  });
+}
+
+function normalizeOptionGroups(product, name, errors) {
+  let raw = Array.isArray(product.options) ? product.options : [];
+  if (!raw.length && Array.isArray(product.addons) && product.addons.length) {
+    raw = [{ id: "extras", name: "Optional extras", selection: "multiple", required: false, values: product.addons }];
+  }
+  if (raw.length > 12) errors.push(`${name} can have up to 12 option groups.`);
+  const groupIds = new Set();
+  return raw.slice(0, 12).map((group, groupIndex) => {
+    const source = group && typeof group === "object" && !Array.isArray(group) ? group : {};
+    const groupName = text(source.name || source.label, 70) || `Options ${groupIndex + 1}`;
+    const groupId = slug(source.id || groupName) || `options-${groupIndex + 1}`;
+    if (groupIds.has(groupId)) errors.push(`Option group ID "${groupId}" is duplicated for ${name}.`);
+    groupIds.add(groupId);
+    const valuesInput = Array.isArray(source.values) ? source.values : [];
+    if (valuesInput.length > 30) errors.push(`Option group "${groupName}" for ${name} can have up to 30 values.`);
+    const values = valuesInput.slice(0, 30).map((value, valueIndex) => {
+      const item = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+      const label = text(item.label, 70);
+      if (!label) errors.push(`Every value in option group "${groupName}" for ${name} needs a label.`);
+      return {
+        id: slug(item.id || label) || `choice-${valueIndex + 1}`,
+        label,
+        price: number(item.price ?? 0, `Option price for ${groupName}`, errors)
+      };
+    }).filter((value) => value.label);
+    if (!values.length) errors.push(`Option group "${groupName}" for ${name} needs at least one value.`);
+    const ids = new Set();
+    for (const value of values) {
+      if (ids.has(value.id)) errors.push(`Option value ID "${value.id}" is duplicated in "${groupName}".`);
+      ids.add(value.id);
+    }
+    return {
+      id: groupId,
+      name: groupName,
+      selection: source.selection === "single" ? "single" : "multiple",
+      required: Boolean(source.required),
+      values
+    };
+  });
 }
 
 export function validateClientEditableConfig(current, incoming) {
@@ -89,31 +161,59 @@ export function validateClientEditableConfig(current, incoming) {
   };
   if (contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) errors.push("Contact email is not valid.");
 
-  if (!Array.isArray(incoming.products) || incoming.products.length > 120) {
-    errors.push("Products must be an array containing no more than 120 items.");
+  if (!Array.isArray(incoming.products) || incoming.products.length > 60) {
+    errors.push("Products must be an array containing no more than 60 items.");
   }
   const ids = new Set();
-  const products = (Array.isArray(incoming.products) ? incoming.products : []).slice(0, 120).map((product, index) => {
-    const name = text(product?.name, 90);
+  const seenSkus = new Set();
+  const products = (Array.isArray(incoming.products) ? incoming.products : []).slice(0, 60).map((product, index) => {
+    const source = product && typeof product === "object" && !Array.isArray(product) ? product : {};
+    const { _catalogJsonError, _variantsJsonError, _optionsJsonError, ...safeSource } = source;
+    const name = text(source.name, 90);
     if (!name) errors.push(`Product ${index + 1} needs a name.`);
-    const id = text(product?.id || `item-${index + 1}`, 70).toLowerCase().replace(/[^a-z0-9-]/g, "-") || `item-${index + 1}`;
+    const id = slug(source.id || `item-${index + 1}`) || `item-${index + 1}`;
     if (ids.has(id)) errors.push(`Product ID "${id}" is duplicated.`);
     ids.add(id);
+    if (source._catalogJsonError || source._variantsJsonError || source._optionsJsonError) errors.push(`Fix the structured catalog JSON for ${name || `Product ${index + 1}`} before saving.`);
+    const price = number(source.price, `${name || `Product ${index + 1}`} price`, errors);
+    const fallbackSku = `${slug(name, 30).toUpperCase().replace(/-/g, "") || `ITEM${index + 1}`}-${String(index + 1).padStart(3, "0")}`;
+    const sku = skuValue(source.sku, fallbackSku, seenSkus, `SKU for ${name || `Product ${index + 1}`}`, errors);
+    const variants = normalizeVariants(source, name || `Product ${index + 1}`, price, sku, seenSkus, errors);
+    const options = normalizeOptionGroups(source, name || `Product ${index + 1}`, errors);
+    const enabledVariants = variants.filter((variant) => variant.enabled);
+    const hasTrackedStock = variants.some((variant) => variant.stock !== null);
+    const inStock = enabledVariants.length === 0 ? false
+      : hasTrackedStock ? enabledVariants.some((variant) => variant.stock === null || variant.stock > 0)
+      : source.inStock !== false;
+    const sizes = variants.map((variant) => ({
+      id: variant.id, label: variant.label, sku: variant.sku,
+      price: Math.round((variant.price - price) * 100) / 100,
+      stock: variant.stock, trackStock: variant.stock !== null, enabled: variant.enabled
+    }));
+    const addons = options.flatMap((group) => group.values.map((value) => ({
+      ...value, id: `${group.id}-${value.id}`, groupId: group.id, groupName: group.name
+    })));
+
     return {
       ...current.products?.[index],
-      ...product,
+      ...safeSource,
       id,
       name,
-      category: text(product?.category, 50) || "Featured",
-      description: text(product?.description, 220),
-      price: number(product?.price, `${name || `Product ${index + 1}`} price`, errors),
-      image: localOrHttpsUrl(product?.image),
-      alt: text(product?.alt || name, 120),
-      dimensions: text(product?.dimensions, 100),
-      materials: text(product?.materials, 100),
-      sizes: options(product?.sizes, `${name} size`, errors),
-      addons: options(product?.addons, `${name} add-on`, errors),
-      inStock: product?.inStock !== false
+      sku,
+      category: text(source.category, 50) || "Featured",
+      description: text(source.description, 220),
+      price,
+      image: localOrHttpsUrl(source.image),
+      alt: text(source.alt || name, 120),
+      dimensions: text(source.dimensions, 100),
+      materials: text(source.materials, 100),
+      emoji: text(source.emoji, 8) || "✦",
+      deliveryEligible: source.deliveryEligible !== false,
+      variants,
+      options,
+      sizes,
+      addons,
+      inStock
     };
   });
 
