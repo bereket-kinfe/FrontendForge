@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeForgePayload, parseCatalogText, slugify, makeIntegrationPlan } from "../src/lib/forge-project.mjs";
-import { makeFurnitureCheckoutSource, makeOrderDetailSource } from "../src/lib/forge/copy.mjs";
+import { makeFurnitureCheckoutSource } from "../src/lib/forge/copy.mjs";
 
 const validInput = {
   template: "cafe",
