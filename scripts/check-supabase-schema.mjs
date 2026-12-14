@@ -1,6 +1,11 @@
 import fs from "node:fs/promises";
 const base = new URL("../supabase/migrations/", import.meta.url);
-const files = ["0001_store_platform.sql", "0002_order_permissions.sql", "0003_structured_catalog_commerce.sql"];
+const files = [
+  "0001_store_platform.sql",
+  "0002_order_permissions.sql",
+  "0003_structured_catalog_commerce.sql",
+  "0004_atomic_catalog_updates.sql"
+];
 const content = (await Promise.all(files.map((file) => fs.readFile(new URL(file, base), "utf8")))).join("\n");
 const required = [
   "create table if not exists public.stores",
@@ -17,6 +22,9 @@ const required = [
   "grant execute on function public.update_store_order_status(uuid,text) to authenticated",
   "create table if not exists public.product_variants",
   "replace_store_product_catalog",
+  "update_store_product_catalog",
+  "ensure_order_item_variant_is_active",
+  "order_items_require_active_variant",
   "minimum_order_value",
   "free_delivery_threshold",
   "product_variant_id",

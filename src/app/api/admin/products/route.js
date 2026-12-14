@@ -78,7 +78,7 @@ export async function POST(request) {
     const name = catalog.name;
     const price = Number(catalog.price);
     const stock = product.stock === null || product.stock === "" || product.stock === undefined ? null : Number(product.stock);
-    if (stock !== null && (!Number.isInteger(stock) || stock < 0)) return json({ ok: false, error: "Product stock must be a non-negative whole number or blank." }, 400);
+    if (stock !== null && (!Number.isInteger(stock) || stock < 0 || stock > 2000000000)) return json({ ok: false, error: "Product stock must be a non-negative whole number up to 2,000,000,000 or blank." }, 400);
     const imageUrl = product.image_url ? normalizeSafeAssetUrl(product.image_url) : normalizeSafeAssetUrl(catalog.image);
     const images = product.images === undefined ? [] : normalizeSafeAssetList(product.images);
     if ((product.image_url && !imageUrl) || (catalog.image && !imageUrl) || images === null) return json({ ok: false, error: "Product images must use a local path or a safe HTTP(S) URL." }, 400);
@@ -137,9 +137,10 @@ export async function PATCH(request) {
     existing.product_variants = (existing.product_variants || []).filter((variant) => variant.is_active !== false);
     const input = body.updates || {};
     const updates = {};
-    for (const key of ["name", "description", "category", "sku"]) {
-      if (key in input) updates[key] = text(input[key], key === "description" ? 2000 : 500) || null;
-    }
+    if ("name" in input) updates.name = text(input.name, 90);
+    if ("description" in input) updates.description = text(input.description, 2000);
+    if ("category" in input) updates.category = text(input.category, 80) || "Featured";
+    if ("sku" in input) updates.sku = text(input.sku, 48).toUpperCase() || existing.sku || null;
     if ("image_url" in input) {
       const imageUrl = input.image_url ? normalizeSafeAssetUrl(input.image_url) : "";
       if (input.image_url && !imageUrl) return json({ ok: false, error: "Product image must use a local path or a safe HTTP(S) URL." }, 400);
@@ -152,7 +153,7 @@ export async function PATCH(request) {
     }
     if ("stock" in input) {
       const stock = input.stock === null || input.stock === "" ? null : Number(input.stock);
-      if (stock !== null && (!Number.isInteger(stock) || stock < 0)) return json({ ok: false, error: "Stock must be a non-negative whole number or blank." }, 400);
+      if (stock !== null && (!Number.isInteger(stock) || stock < 0 || stock > 2000000000)) return json({ ok: false, error: "Stock must be a non-negative whole number up to 2,000,000,000 or blank." }, 400);
       updates.stock = stock;
     }
     if ("is_active" in input) updates.is_active = Boolean(input.is_active);
@@ -162,7 +163,7 @@ export async function PATCH(request) {
       updates.images = images;
     }
 
-    const catalogChanged = ["variants", "option_groups", "delivery_eligible", "deliveryEligible", "price"].some((key) => key in input) || Array.isArray(input.options);
+    const catalogChanged = ["variants", "option_groups", "delivery_eligible", "deliveryEligible", "price", "sku"].some((key) => key in input) || Array.isArray(input.options);
     let catalog = null;
     let deliveryEligible = existing.delivery_eligible !== false;
     if (catalogChanged) {
@@ -189,30 +190,37 @@ export async function PATCH(request) {
         delivery_eligible: deliveryEligible
       }, existing);
       if (JSON.stringify(catalog.options).length > 16000) return json({ ok: false, error: "Product option groups are too large." }, 400);
+      if ("name" in updates) updates.name = catalog.name;
+      if ("sku" in updates || "sku" in input) updates.sku = catalog.sku;
+      if ("price" in updates) updates.price = catalog.price;
     }
 
     if (!Object.keys(updates).length && !catalogChanged) return json({ ok: false, error: "No supported product fields were provided." }, 400);
     let saved = existing;
-    if (Object.keys(updates).length) {
+    if (catalogChanged && catalog) {
+      const productUpdates = { ...updates };
+      await supabaseRequest("/rest/v1/rpc/update_store_product_catalog", {
+        method: "POST", admin: true,
+        body: {
+          p_product_id: productId,
+          p_store_id: access.store.id,
+          p_product_updates: productUpdates,
+          p_variants: variantPayload(catalog.variants),
+          p_option_groups: catalog.options,
+          p_delivery_eligible: deliveryEligible
+        }
+      });
+      const updatedRows = await supabaseRequest(`/rest/v1/products?id=eq.${productId}&store_id=eq.${access.store.id}&select=${PRODUCT_SELECT}&limit=1`, { admin: true });
+      saved = updatedRows?.[0];
+      if (!saved) return json({ ok: false, error: "Product was updated but could not be reloaded." }, 502);
+      saved.product_variants = (saved.product_variants || []).filter((variant) => variant.is_active !== false);
+    } else if (Object.keys(updates).length) {
       updates.updated_at = new Date().toISOString();
       const rowsUpdated = await supabaseRequest(`/rest/v1/products?id=eq.${productId}&store_id=eq.${access.store.id}`, {
         method: "PATCH", admin: true, prefer: "return=representation", body: updates
       });
       if (!rowsUpdated?.length) return json({ ok: false, error: "Product not found." }, 404);
       saved = rowsUpdated[0];
-    }
-    if (catalogChanged && catalog) {
-      await supabaseRequest("/rest/v1/rpc/replace_store_product_catalog", {
-        method: "POST", admin: true,
-        body: {
-          p_product_id: productId,
-          p_variants: variantPayload(catalog.variants),
-          p_option_groups: catalog.options,
-          p_delivery_eligible: deliveryEligible
-        }
-      });
-      saved = { ...saved, option_groups: catalog.options, delivery_eligible: deliveryEligible,
-        product_variants: catalog.variants.map((variant, index) => ({ ...variant, variant_key: variant.id, is_active: variant.enabled, sort_order: index })) };
     }
     return json({ ok: true, product: saved });
   } catch (error) { return json({ ok: false, error: error.message }, error.status || 400); }

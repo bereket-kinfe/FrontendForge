@@ -1,6 +1,6 @@
 # Production store database setup (Supabase/Postgres)
 
-FrontendForge includes a multi-store Postgres schema, row-level security policies, public catalog/order endpoints and authenticated store-admin APIs. This is a deployable integration scaffold. It is not connected to a live Supabase project until you configure credentials and apply all three migrations.
+FrontendForge includes a multi-store Postgres schema, row-level security policies, public catalog/order endpoints and authenticated store-admin APIs. This is a deployable integration scaffold. It is not connected to a live Supabase project until you configure credentials and apply all four migrations.
 
 ## 1. Create a Supabase project
 
@@ -16,8 +16,13 @@ Open the Supabase SQL Editor and run these files in order:
 1. `supabase/migrations/0001_store_platform.sql`
 2. `supabase/migrations/0002_order_permissions.sql`
 3. `supabase/migrations/0003_structured_catalog_commerce.sql`
+4. `supabase/migrations/0004_atomic_catalog_updates.sql`
 
-The schema creates stores, store members, products, product variants, orders and order items. RLS controls public catalog access and authenticated store membership. Migration 0003 adds variant SKUs, per-variant stock and prices, structured option groups, delivery eligibility, pickup enablement, minimum order values and free-delivery thresholds. Public checkout resolves variant and option prices from database records and ignores browser-supplied prices. Order confirmation decrements tracked inventory atomically; cancellation restores it. Pending orders do not reserve stock until confirmation, so businesses should monitor stock before confirming concurrent pending orders. Payment gateway integration is intentionally not included.
+Migration 0003 adds variant SKUs, per-variant stock and prices, structured option groups, delivery eligibility, pickup enablement, minimum order values and free-delivery thresholds. Public checkout calculates prices from database records and ignores browser-supplied prices. Order confirmation decrements tracked inventory atomically; cancellation restores it.
+
+Migration 0004 closes two catalog/order integrity gaps. Product fields and variant/option changes are saved through one transaction, so a rejected catalog update cannot leave the base product and its variants out of sync. An order item must now identify an active variant whenever the product has a configured variant catalog; disabled variants cannot be bypassed by omitting the variant key. Products without any variant records remain compatible with the legacy base-price fallback.
+
+Pending orders do not reserve stock until confirmation. Confirmation rechecks stock under database row locks, so concurrent confirmations cannot silently oversell tracked stock, but businesses should monitor stock before confirming multiple pending orders. Payment gateway integration is intentionally not included.
 
 Run the local migration structure check with:
 
@@ -98,12 +103,12 @@ Example order body:
     "notes": "Call on arrival"
   },
   "items": [
-    { "product_id": "123e4567-e89b-42d3-a456-426614174000", "quantity": 2, "options": { "size": "Large" } }
+    { "product_id": "123e4567-e89b-42d3-a456-426614174000", "variant_key": "standard", "quantity": 2, "options": { "size": "large" } }
   ]
 }
 ```
 
-Product IDs must be UUIDs from the database catalog. `variant_key` is the stable variant ID from `product_variants.variant_key`; omit it only when the product has one active variant. Option selections use group IDs and value IDs defined in `option_groups`; single-selection groups accept one string value ID and multi-selection groups accept an array. The database calculates the price from its own product, variant and option records, then enforces stock, fulfillment, delivery eligibility, minimum order and free-delivery rules. The API rejects browser-supplied prices and totals.
+Product IDs must be UUIDs from the database catalog. `variant_key` is the stable variant ID from `product_variants.variant_key`; omit it only for products with no variant records. Option selections use group IDs and value IDs defined in `option_groups`; single-selection groups accept one string value ID and multi-selection groups accept an array. The database calculates prices from its own product, variant and option records, then enforces stock, fulfillment, delivery eligibility, minimum order and free-delivery rules. The API rejects browser-supplied prices and totals.
 
 ## 7. Operational security notes
 

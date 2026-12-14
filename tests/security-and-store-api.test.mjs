@@ -89,6 +89,7 @@ test("database migrations expose public catalog but protect orders and define st
   const migration1 = await fs.readFile(new URL("../supabase/migrations/0001_store_platform.sql", import.meta.url), "utf8");
   const migration2 = await fs.readFile(new URL("../supabase/migrations/0002_order_permissions.sql", import.meta.url), "utf8");
   const migration3 = await fs.readFile(new URL("../supabase/migrations/0003_structured_catalog_commerce.sql", import.meta.url), "utf8");
+  const migration4 = await fs.readFile(new URL("../supabase/migrations/0004_atomic_catalog_updates.sql", import.meta.url), "utf8");
   assert.match(migration1, /create or replace function public\.create_store_order/);
   assert.match(migration1, /v_product\.price \* v_qty/);
   assert.match(migration1, /v_product\.stock < v_qty/);
@@ -106,7 +107,11 @@ test("database migrations expose public catalog but protect orders and define st
   assert.match(migration3, /selected_option_snapshot/);
   assert.match(migration3, /v_product_counts/);
   assert.match(migration3, /v_variant_counts/);
-  assert.match(migration3, /variant_key not in/);
+  assert.match(migration4, /create or replace function public\.update_store_product_catalog/i);
+  assert.match(migration4, /perform public\.replace_store_product_catalog/i);
+  assert.match(migration4, /create trigger order_items_require_active_variant/i);
+  assert.match(migration4, /choose an available variant/i);
+  assert.match(migration4, /for update/i);
 });
 
 test("public order validation accepts a safe variant key and structured option selections but ignores prices", () => {
@@ -133,6 +138,19 @@ test("public order validation accepts a safe variant key and structured option s
     customer: { name: "Demo Customer", phone: "12345" },
     items: [{ product_id: validId, quantity: 1, options: { finish: { price: 0 } } }]
   }).ok, false);
+});
+
+test("admin product API persists catalog and core product edits through one atomic database RPC", async () => {
+  const fs = await import("node:fs/promises");
+  const route = await fs.readFile(new URL("../src/app/api/admin/products/route.js", import.meta.url), "utf8");
+  assert.match(route, /catalogChanged = .*"sku"/);
+  assert.match(route, /update_store_product_catalog/);
+  assert.match(route, /p_product_updates:s*productUpdates/);
+  assert.match(route, /p_store_id:s*access.store.id/);
+  assert.match(route, /updatedRows = await supabaseRequest/);
+  const rpcIndex = route.indexOf("/rest/v1/rpc/update_store_product_catalog");
+  const restPatchIndex = route.indexOf('method: "PATCH"');
+  assert.ok(rpcIndex >= 0 && restPatchIndex > rpcIndex);
 });
 
 test("admin product API writes normalized variants, option groups and delivery eligibility", async () => {
