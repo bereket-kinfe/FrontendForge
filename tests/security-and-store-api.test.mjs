@@ -112,7 +112,7 @@ test("database migrations expose public catalog but protect orders and define st
   assert.match(migration4, /create trigger order_items_require_active_variant/i);
   assert.match(migration4, /choose an available variant/i);
   assert.match(migration4, /for update/i);
-  assert.match(migration4, /jsonb_object_keys\\(p_product_updates\\) as keys\\(update_key\\)/i);
+  assert.ok(migration4.includes("jsonb_object_keys(p_product_updates) as keys(update_key)"));
 });
 
 test("public order validation accepts a safe variant key and structured option selections but ignores prices", () => {
