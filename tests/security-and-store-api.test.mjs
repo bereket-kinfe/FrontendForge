@@ -145,8 +145,8 @@ test("admin product API persists catalog and core product edits through one atom
   const route = await fs.readFile(new URL("../src/app/api/admin/products/route.js", import.meta.url), "utf8");
   assert.match(route, /catalogChanged = .*"sku"/);
   assert.match(route, /update_store_product_catalog/);
-  assert.match(route, /p_product_updates:s*productUpdates/);
-  assert.match(route, /p_store_id:s*access.store.id/);
+  assert.ok(route.includes("p_product_updates: productUpdates"));
+  assert.ok(route.includes("p_store_id: access.store.id"));
   assert.match(route, /updatedRows = await supabaseRequest/);
   const rpcIndex = route.indexOf("/rest/v1/rpc/update_store_product_catalog");
   const restPatchIndex = route.indexOf('method: "PATCH"');
