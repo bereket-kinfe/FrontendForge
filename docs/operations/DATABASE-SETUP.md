@@ -108,7 +108,7 @@ Example order body:
 }
 ```
 
-Product IDs must be UUIDs from the database catalog. `variant_key` is the stable variant ID from `product_variants.variant_key`; omit it only for products with no variant records. Option selections use group IDs and value IDs defined in `option_groups`; single-selection groups accept one string value ID and multi-selection groups accept an array. The database calculates prices from its own product, variant and option records, then enforces stock, fulfillment, delivery eligibility, minimum order and free-delivery rules. The API rejects browser-supplied prices and totals.
+Product IDs must be UUIDs from the database catalog. `variant_key` is the stable variant ID from `product_variants.variant_key`. It is required when more than one active variant exists; it may be omitted when exactly one active variant exists because the server selects it. Products with no active variants are rejected. A legacy product with no variant records can still use the base-price fallback. Option selections use group IDs and value IDs defined in `option_groups`; single-selection groups accept one string value ID and multi-selection groups accept an array. The database calculates prices from its own product, variant and option records, then enforces stock, fulfillment, delivery eligibility, minimum order and free-delivery rules. The API rejects browser-supplied prices and totals.
 
 ## 7. Operational security notes
 

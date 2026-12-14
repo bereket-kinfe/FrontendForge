@@ -28,8 +28,8 @@ begin
 
   if exists (
     select 1
-    from jsonb_object_keys(p_product_updates) as update_key
-    where update_key not in (
+    from jsonb_object_keys(p_product_updates) as keys(update_key)
+    where keys.update_key not in (
       'name','description','category','sku','image_url',
       'price','stock','is_active','images'
     )
