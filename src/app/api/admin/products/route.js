@@ -63,7 +63,7 @@ export async function GET(request) {
   if (!access.ok) return json({ ok: false, error: access.error }, access.status);
   try {
     const products = await supabaseRequest(`/rest/v1/products?store_id=eq.${access.store.id}&select=${PRODUCT_SELECT}&order=created_at.desc`, { admin: true });
-    return json({ ok: true, products: (products || []).map((product) => ({ ...product, product_variants: (product.product_variants || []).filter((variant) => variant.is_active !== false) })) });
+    return json({ ok: true, products: products || [] });
   } catch (error) { return json({ ok: false, error: error.message }, error.status || 502); }
 }
 
@@ -213,7 +213,6 @@ export async function PATCH(request) {
       const updatedRows = await supabaseRequest(`/rest/v1/products?id=eq.${productId}&store_id=eq.${access.store.id}&select=${PRODUCT_SELECT}&limit=1`, { admin: true });
       saved = updatedRows?.[0];
       if (!saved) return json({ ok: false, error: "Product was updated but could not be reloaded." }, 502);
-      saved.product_variants = (saved.product_variants || []).filter((variant) => variant.is_active !== false);
     } else if (Object.keys(updates).length) {
       updates.updated_at = new Date().toISOString();
       const rowsUpdated = await supabaseRequest(`/rest/v1/products?id=eq.${productId}&store_id=eq.${access.store.id}`, {

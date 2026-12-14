@@ -141,6 +141,15 @@ test("public order validation accepts a safe variant key and structured option s
   }).ok, false);
 });
 
+test("admin product API preserves inactive variants so catalog edits cannot silently recreate a default variant", async () => {
+  const fs = await import("node:fs/promises");
+  const route = await fs.readFile(new URL("../src/app/api/admin/products/route.js", import.meta.url), "utf8");
+  assert.ok(route.includes("return json({ ok: true, products: products || [] });"));
+  assert.ok(!route.includes("product_variants: (product.product_variants || []).filter"));
+  assert.ok(!route.includes("saved.product_variants = (saved.product_variants || []).filter"));
+  assert.ok(route.includes("existingVariantPayload(existing.product_variants || [])"));
+});
+
 test("admin product API persists catalog and core product edits through one atomic database RPC", async () => {
   const fs = await import("node:fs/promises");
   const route = await fs.readFile(new URL("../src/app/api/admin/products/route.js", import.meta.url), "utf8");
