@@ -276,7 +276,7 @@ The customer-facing website is a standalone front-end project. It runs locally w
 
 When WhatsApp ordering is enabled, the order page prepares a message for the customer to review and send in WhatsApp. This is an enquiry handoff, not a payment or a confirmed server-side order. When ordering is not enabled, customers can still browse the site and use its contact pages.
 
-Database, admin and provider scaffolding is optional future integration work. It is not required to run, edit locally, build or hand over this front-end website. See \\`docs/INTEGRATION-PLAN.md\\` only when the client is ready to scope those extensions. Never place private API keys in browser code or \\`src/config/client-project.json\\`.
+Database, admin and provider scaffolding is optional future integration work. It is not required to run, edit locally, build or hand over this front-end website. See \`docs/INTEGRATION-PLAN.md\` only when the client is ready to scope those extensions. Never place private API keys in browser code or \`src/config/client-project.json\`.
 
 ## Optional deployment when the client is ready
 
