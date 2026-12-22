@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildClientSitemapEntries } from "../src/app/sitemap.js";
+import { buildClientSitemapEntries } from "../src/lib/site-sitemap.mjs";
 
 const date = new Date("2026-12-22T00:00:00.000Z");
 
