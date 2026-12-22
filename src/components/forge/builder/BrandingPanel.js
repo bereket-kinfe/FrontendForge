@@ -20,6 +20,7 @@ export default function BrandingPanel({
                     <div className="forge-v3-form-grid">
                       <label>Business / brand name *<input value={form.name} onChange={(e) => updateForm("name", e.target.value)} placeholder="e.g. MACHI Coffee"/></label>
                       <label>Project folder slug *<input value={form.slug} onChange={(e) => updateForm("slug", e.target.value)} placeholder="machi-coffee"/><small>Letters, numbers and hyphens only. Must be unique.</small></label>
+                      <label>Connected Supabase store slug<input value={form.storeSlug || ""} onChange={(e) => updateForm("storeSlug", e.target.value.toLowerCase())} placeholder="e.g. nova-collective"/><small>Only required for “FrontendForge Store Orders (Supabase)”. Use the existing store slug from your Supabase database.</small></label>
                       <label className="wide">Tagline / hero headline<input value={form.tagline} onChange={(e) => updateForm("tagline", e.target.value)} placeholder="A short, memorable headline"/></label>
                       <label className="wide">Business description<textarea rows={3} value={form.description} onChange={(e) => updateForm("description", e.target.value)} placeholder="What does the business offer?"/></label>
                       <div className="forge-v3-form-field">

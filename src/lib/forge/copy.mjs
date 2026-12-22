@@ -80,14 +80,16 @@ import { readClientConfig } from "@/lib/client-config.mjs";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }) {
   const config = readClientConfig(); const { slug } = await params;
-  const product = config.products.find((item) => item.id === slug);
-  return product ? { title: product.name + " | " + config.brand.name, description: product.description, openGraph: { images: product.image ? [product.image] : [] } } : {};
+  const product = config.products.find((item) => item.id === slug || item.slug === slug);
+  return product ? { title: product.name + " | " + config.brand.name, description: product.description, openGraph: { images: product.image ? [product.image] : [] } } : { title: "Product | " + config.brand.name };
 }
 export default async function ProductDetailPage({ params }) {
   const config = readClientConfig(); const { slug } = await params;
-  const product = config.products.find((item) => item.id === slug);
-  if (!product) notFound();
-  return <ClientSimpleProductDetail product={product} config={config} />;
+  const product = config.products.find((item) => item.id === slug || item.slug === slug);
+  const databaseOrdering = config.integrations?.ordering?.provider === "FrontendForge Store Orders (Supabase)" && Boolean(config.business?.storeSlug);
+  if (!product && !databaseOrdering) notFound();
+  const initialProduct = product || { id: slug, slug, name: "Loading product", price: 0, sizes: [], options: [], image: "" };
+  return <ClientSimpleProductDetail product={initialProduct} config={config} />;
 }
 `;
 }
@@ -221,14 +223,25 @@ export default function CollectionsPage() { const config = readClientConfig(); i
 `;
 }
 
-export function makeCollectionDetailRouteSource() {
+export function makeCollectionDetailRouteSource(config = {}) {
   return `import { notFound } from "next/navigation";
 import ClientMultiPage from "@/components/client/ClientMultiPage";
 import { readClientConfig } from "@/lib/client-config.mjs";
 import { getNichePage } from "@/lib/forge/niche-pages.mjs";
 export const dynamic = "force-dynamic";
-export async function generateMetadata({ params }) { const config = readClientConfig(); const { slug } = await params; const exists = config.products.some((product) => String(product.category || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") === slug); return exists ? { title: slug.replaceAll("-", " ") + " | " + config.brand.name, description: "Browse this collection from " + config.brand.name } : {}; }
-export default async function CollectionDetailPage({ params }) { const config = readClientConfig(); const { slug } = await params; if (!getNichePage(config.template, "collections")) notFound(); const exists = config.products.some((product) => String(product.category || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") === slug); if (!exists) notFound(); return <ClientMultiPage config={config} page="collection-detail" categorySlug={slug} />; }
+function isDatabaseStore(config) { return config.integrations?.ordering?.provider === "FrontendForge Store Orders (Supabase)" && Boolean(config.business?.storeSlug); }
+function hasStaticCategory(config, slug) { return config.products.some((product) => String(product.category || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") === slug); }
+export async function generateMetadata({ params }) {
+  const config = readClientConfig(); const { slug } = await params;
+  return hasStaticCategory(config, slug) || isDatabaseStore(config)
+    ? { title: slug.replaceAll("-", " ") + " | " + config.brand.name, description: "Browse this collection from " + config.brand.name }
+    : {};
+}
+export default async function CollectionDetailPage({ params }) {
+  const config = readClientConfig(); const { slug } = await params;
+  if (!getNichePage(config.template, "collections") || (!hasStaticCategory(config, slug) && !isDatabaseStore(config))) notFound();
+  return <ClientMultiPage config={config} page="collection-detail" categorySlug={slug} />;
+}
 `;
 }
 

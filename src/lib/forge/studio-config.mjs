@@ -69,7 +69,7 @@ export const sectionOptions = [
 
 export const integrationOptions = [
   { id: "booking", title: "Booking & reservations", description: "Appointments, table bookings or reservation requests.", choices: ["Not selected", "WhatsApp / phone booking", "Calendly", "Setmore", "Custom booking backend"] },
-  { id: "ordering", title: "Ordering & checkout", description: "Customer carts, order requests and order submission.", choices: ["Not selected", "FrontendForge WhatsApp ordering", "Existing ordering API", "Third-party ordering platform", "Custom ordering backend"] },
+  { id: "ordering", title: "Ordering & checkout", description: "Customer carts, order requests and order submission.", choices: ["Not selected", "FrontendForge WhatsApp ordering", "FrontendForge Store Orders (Supabase)", "Existing ordering API", "Third-party ordering platform", "Custom ordering backend"] },
   { id: "payment", title: "Payments", description: "Online payments or clear pay-on-pickup / delivery instructions.", choices: ["Not selected", "Cash / pay at pickup", "Telebirr (merchant API required)", "Chapa (merchant account / API required)", "Stripe (subject to business eligibility)", "Other approved payment gateway"] },
   { id: "delivery", title: "Delivery & fulfillment", description: "Delivery zones, fees, courier services and pickup.", choices: ["Not selected", "Business-managed delivery", "Pickup only", "Third-party courier API", "Custom delivery workflow"] },
   { id: "inventory", title: "Inventory & stock", description: "Availability, stock counts and product synchronization.", choices: ["Not selected", "Manual stock management", "POS / inventory system", "Existing inventory API", "Custom inventory backend"] },
@@ -109,6 +109,7 @@ export const emptyForm = {
   deliveryFee: "80",
   minimumOrderValue: "0",
   freeDeliveryThreshold: "0",
+  storeSlug: "",
   locale: "en-ET",
   font: "Manrope + DM Sans"
 };

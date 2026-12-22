@@ -125,12 +125,14 @@ test("client editor preserves delivery, minimum-order, free-delivery and fulfilm
   incoming.business.deliveryFee = 95;
   incoming.business.minimumOrderValue = 450;
   incoming.business.freeDeliveryThreshold = 1500;
+  incoming.business.storeSlug = "north-house";
   incoming.business.fulfillment = ["pickup"];
   const result = validateClientEditableConfig(base, incoming);
   assert.equal(result.ok, true);
   assert.equal(result.config.business.deliveryFee, 95);
   assert.equal(result.config.business.minimumOrderValue, 450);
   assert.equal(result.config.business.freeDeliveryThreshold, 1500);
+  assert.equal(result.config.business.storeSlug, "north-house");
   assert.deepEqual(result.config.business.fulfillment, ["pickup"]);
 });
 

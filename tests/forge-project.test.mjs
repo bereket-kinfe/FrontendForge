@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeForgePayload, parseCatalogText, slugify, makeIntegrationPlan } from "../src/lib/forge-project.mjs";
-import { makeFurnitureCheckoutSource } from "../src/lib/forge/copy.mjs";
+import { normalizeForgePayload, parseCatalogText, slugify, makeIntegrationPlan, makeClientReadme } from "../src/lib/forge-project.mjs";
+import { makeFurnitureCheckoutSource, makeProductDetailSource } from "../src/lib/forge/copy.mjs";
+import { integrationOptions } from "../src/lib/forge/studio-config.mjs";
 
 const validInput = {
   template: "cafe",
@@ -291,4 +292,58 @@ test("generated furniture and food checkout routes forward every configured orde
   assert.ok(foodSource.includes("fulfillment: config.business.fulfillment"));
   assert.ok(foodSource.includes("minimumOrderValue: config.business.minimumOrderValue"));
   assert.ok(foodSource.includes("freeDeliveryThreshold: config.business.freeDeliveryThreshold"));
+});
+
+
+test("Supabase Store Orders connects an ecommerce client to an existing store slug", () => {
+  const input = structuredClone(validInput);
+  input.template = "ecommerce";
+  input.business.storeSlug = "nova-collective";
+  input.integrations.ordering.provider = "FrontendForge Store Orders (Supabase)";
+  const config = normalizeForgePayload(input);
+  assert.equal(config.business.storeSlug, "nova-collective");
+  assert.equal(config.orderEnabled, false, "the food WhatsApp order route stays separate from retail checkout");
+  const source = makeProductDetailSource(config);
+  assert.match(source, /databaseOrdering/);
+  assert.match(source, /Loading product/);
+  assert.match(source, /FrontendForge Store Orders \(Supabase\)/);
+});
+
+test("Supabase Store Orders requires a valid store slug and supported storefront type", () => {
+  const missingSlug = structuredClone(validInput);
+  missingSlug.template = "grocery";
+  missingSlug.integrations.ordering.provider = "FrontendForge Store Orders (Supabase)";
+  assert.throws(() => normalizeForgePayload(missingSlug), /existing Supabase store slug/);
+
+  const invalidSlug = structuredClone(missingSlug);
+  invalidSlug.business.storeSlug = "../other-store";
+  assert.throws(() => normalizeForgePayload(invalidSlug), /existing Supabase store slug/);
+
+  const unsupported = structuredClone(validInput);
+  unsupported.integrations.ordering.provider = "FrontendForge Store Orders (Supabase)";
+  unsupported.business.storeSlug = "cafe-demo";
+  assert.throws(() => normalizeForgePayload(unsupported), /currently supported for Ecommerce and Grocery/);
+});
+
+
+test("Supabase order integration is documented in the generated client handover", () => {
+  const input = structuredClone(validInput);
+  input.template = "ecommerce";
+  input.business.storeSlug = "north-house";
+  input.integrations.ordering.provider = "FrontendForge Store Orders (Supabase)";
+  const config = normalizeForgePayload(input);
+  const plan = makeIntegrationPlan(config);
+  const readme = makeClientReadme(config);
+  assert.match(plan, /Connected Supabase store slug: north-house/);
+  assert.match(plan, /create_store_order/);
+  assert.match(plan, /Orders are created pending/);
+  assert.match(readme, /live Supabase order submission/);
+  assert.match(readme, /north-house/);
+  assert.match(readme, /payment processing is a separate integration/);
+});
+
+
+test("Builder exposes the connected Supabase storefront ordering provider", () => {
+  const ordering = integrationOptions.find((item) => item.id === "ordering");
+  assert.ok(ordering.choices.includes("FrontendForge Store Orders (Supabase)"));
 });

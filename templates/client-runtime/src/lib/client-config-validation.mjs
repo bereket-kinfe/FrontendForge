@@ -156,6 +156,7 @@ export function validateClientEditableConfig(current, incoming) {
     deliveryFee: number(incoming.business?.deliveryFee ?? current.business.deliveryFee, "Delivery fee", errors),
     minimumOrderValue: number(incoming.business?.minimumOrderValue ?? current.business.minimumOrderValue ?? 0, "Minimum order value", errors),
     freeDeliveryThreshold: number(incoming.business?.freeDeliveryThreshold ?? current.business.freeDeliveryThreshold ?? 0, "Free-delivery threshold", errors),
+    storeSlug: slug(incoming.business?.storeSlug ?? current.business?.storeSlug ?? "", 70),
     fulfillment,
     locale: text(incoming.business?.locale || current.business.locale, 20)
   };

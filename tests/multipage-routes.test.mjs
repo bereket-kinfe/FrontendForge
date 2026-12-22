@@ -53,3 +53,28 @@ test("food product detail uses the same food-order cart key as the menu ordering
   assert.match(source, /food-order-\$\{config\.slug\}-cart/);
   assert.match(source, /addOrIncrementCartItem/);
 });
+
+
+test("database-backed collection routes support catalog categories added after website generation", async () => {
+  const source = makeCollectionDetailRouteSource();
+  assert.match(source, /isDatabaseStore/);
+  assert.match(source, /hasStaticCategory/);
+  assert.match(source, /!hasStaticCategory\(config, slug\) && !isDatabaseStore\(config\)/);
+  const fs = await import("node:fs/promises");
+  const multiPage = await fs.readFile(new URL("../src/components/client/ClientMultiPage.js", import.meta.url), "utf8");
+  assert.match(multiPage, /FrontendForge Store Orders \(Supabase\)/);
+  assert.match(multiPage, /categorySlug=\{databaseOrdering \? categorySlug : ""\}/);
+});
+
+test("generated retail product route allows live Supabase products not embedded in the starter config", () => {
+  const config = {
+    template: "ecommerce",
+    integrations: { ordering: { provider: "FrontendForge Store Orders (Supabase)" } },
+    business: { storeSlug: "north-house" }
+  };
+  const source = makeProductDetailSource(config);
+  assert.match(source, /config.products.find/);
+  assert.match(source, /databaseOrdering/);
+  assert.match(source, /if \(!product && !databaseOrdering\) notFound\(\)/);
+  assert.match(source, /Loading product/);
+});

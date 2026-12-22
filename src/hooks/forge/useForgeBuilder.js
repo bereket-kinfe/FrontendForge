@@ -390,6 +390,7 @@ export default function useForgeBuilder({ createClientRequest, onProjectCreated 
         deliveryFee: form.deliveryFee,
         minimumOrderValue: form.minimumOrderValue,
         freeDeliveryThreshold: form.freeDeliveryThreshold,
+        storeSlug: form.storeSlug,
         locale: form.locale
       },
       theme: colors,

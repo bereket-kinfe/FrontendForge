@@ -148,6 +148,8 @@ export default function ClientProjectHome({ config }) {
               products={products}
               brand={{ ...brand, slug }}
               contact={contact}
+              business={business}
+              integrations={integrations}
               currency={business.currency}
               locale={business.locale}
               template={template}
