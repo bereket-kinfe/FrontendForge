@@ -113,7 +113,7 @@ test("grocery checkout applies minimum order, delivery fee and free-delivery thr
   const card = page.locator(".ff-commerce-card").filter({ hasText: product.name });
   await card.getByRole("button", { name: /add to bag/i }).click();
   await page.goto("/cart");
-  await expect(page.locator(".ff-checkout-rule-alert")).toContainText("minimum order");
+  await expect(page.locator(".ff-checkout-rule-alert")).toContainText(/minimum order/i);
   const increase = page.getByRole("button", { name: "Increase " + product.name });
   await increase.click();
   await expect(page.locator(".ff-checkout-rule-alert")).toHaveCount(0);
