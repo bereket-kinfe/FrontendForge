@@ -1,4 +1,5 @@
 const SESSION_COOKIE = "ff_admin_session";
+const REFRESH_COOKIE = "ff_admin_refresh";
 
 export function getSupabaseConfig() {
   const rawUrl = process.env.SUPABASE_URL || "";
@@ -83,3 +84,4 @@ export async function authorizeStore(request, storeSlug, roles = ["owner", "admi
 }
 
 export function sessionCookieName() { return SESSION_COOKIE; }
+export function refreshCookieName() { return REFRESH_COOKIE; }

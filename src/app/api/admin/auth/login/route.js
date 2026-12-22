@@ -1,6 +1,6 @@
 import { assertSameOrigin } from "@/lib/server/origin.mjs";
 import { NextResponse } from "next/server";
-import { getSupabaseConfig, supabaseRequest, sessionCookieName } from "@/lib/server/supabase.mjs";
+import { getSupabaseConfig, supabaseRequest, sessionCookieName, refreshCookieName } from "@/lib/server/supabase.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +21,7 @@ export async function POST(request) {
       httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/",
       maxAge: Math.max(60, Math.min(Number(session.expires_in) || 3600, 60 * 60 * 24))
     });
+    if (session.refresh_token) response.cookies.set(refreshCookieName(), session.refresh_token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 60 });
     return response;
   } catch (error) {
     return NextResponse.json({ ok: false, error: error.status === 400 || error.status === 401 ? "Email or password was not accepted." : error.message }, { status: error.status || 502 });

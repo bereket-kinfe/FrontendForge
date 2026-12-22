@@ -134,7 +134,6 @@ export async function PATCH(request) {
     const rows = await supabaseRequest(`/rest/v1/products?id=eq.${productId}&store_id=eq.${access.store.id}&select=${PRODUCT_SELECT}&limit=1`, { admin: true });
     const existing = rows?.[0];
     if (!existing) return json({ ok: false, error: "Product not found." }, 404);
-    existing.product_variants = (existing.product_variants || []).filter((variant) => variant.is_active !== false);
     const input = body.updates || {};
     const updates = {};
     if ("name" in input) updates.name = text(input.name, 90);
