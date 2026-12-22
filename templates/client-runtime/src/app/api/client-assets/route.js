@@ -7,7 +7,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const MAX_BYTES = 8 * 1024 * 1024;
 const MIME_EXTENSIONS = new Map([
-  ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"], ["image/avif", "avif"]
+  ["image/jpeg", { extension: "jpg", signature: (bytes) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff }],
+  ["image/png", { extension: "png", signature: (bytes) => bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) }],
+  ["image/webp", { extension: "webp", signature: (bytes) => bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" }],
+  ["image/avif", { extension: "avif", signature: (bytes) => bytes.toString("ascii", 4, 12).startsWith("ftyp") && /avif|avis/.test(bytes.toString("ascii", 8, 16)) }]
 ]);
 
 function isLocalRequest(request) {
@@ -38,12 +41,14 @@ export async function POST(request) {
     if (file.size <= 0 || file.size > MAX_BYTES) {
       return NextResponse.json({ ok: false, error: "Image must be larger than 0 bytes and no more than 8 MB." }, { status: 413 });
     }
-    const extension = MIME_EXTENSIONS.get(file.type);
+    const imageType = MIME_EXTENSIONS.get(file.type);
     const safeName = String(file.name || "image").replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "image";
-    const filename = `${safeName}-${randomUUID().slice(0, 8)}.${extension}`;
+    const bytes = Buffer.from(await file.arrayBuffer());
+    if (!imageType.signature(bytes)) return NextResponse.json({ ok: false, error: "The image content does not match its file type." }, { status: 415 });
+    const filename = `${safeName}-${randomUUID().slice(0, 8)}.${imageType.extension}`;
     const directory = path.join(process.cwd(), "public", "images", "client-assets");
     await fs.mkdir(directory, { recursive: true });
-    await fs.writeFile(path.join(directory, filename), Buffer.from(await file.arrayBuffer()), { flag: "wx" });
+    await fs.writeFile(path.join(directory, filename), bytes, { flag: "wx" });
     return NextResponse.json({ ok: true, path: `/images/client-assets/${filename}`, filename, size: file.size });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error.message || "Could not save the image." }, { status: 400 });

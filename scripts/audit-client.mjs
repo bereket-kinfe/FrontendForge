@@ -106,6 +106,7 @@ export function runClientAudit(targetDir = process.cwd()) {
     "src/app/admin/page.js",
     "src/app/api/admin/auth/login/route.js",
     "src/app/api/admin/auth/logout/route.js",
+    "src/app/api/admin/auth/session/route.js",
     "src/app/api/admin/orders/route.js",
     "src/app/api/admin/products/route.js",
     "src/app/api/admin/store/route.js",
@@ -115,6 +116,8 @@ export function runClientAudit(targetDir = process.cwd()) {
     "src/lib/server/order-validation.mjs",
     "supabase/migrations/0001_store_platform.sql",
     "supabase/migrations/0002_order_permissions.sql",
+    "supabase/migrations/0003_structured_catalog_commerce.sql",
+    "supabase/migrations/0004_atomic_catalog_updates.sql",
     "docs/DATABASE-SETUP.md",
     ".env.client.example"
   ];

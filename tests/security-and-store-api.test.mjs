@@ -147,6 +147,7 @@ test("admin product API preserves inactive variants so catalog edits cannot sile
   assert.ok(route.includes("return json({ ok: true, products: products || [] });"));
   assert.ok(!route.includes("product_variants: (product.product_variants || []).filter"));
   assert.ok(!route.includes("saved.product_variants = (saved.product_variants || []).filter"));
+  assert.ok(!route.includes("existing.product_variants = (existing.product_variants || []).filter"));
   assert.ok(route.includes("existingVariantPayload(existing.product_variants || [])"));
 });
 
@@ -188,4 +189,24 @@ test("store admin exposes the structured catalog and fulfillment rule controls",
   assert.match(workspace, /Variants JSON/);
   assert.match(workspace, /Option groups JSON/);
   assert.match(workspace, /delivery_eligible/);
+});
+
+test("generated client admin session can refresh and restore from secure cookies", async () => {
+  const fs = await import("node:fs/promises");
+  const login = await fs.readFile(new URL("../src/app/api/admin/auth/login/route.js", import.meta.url), "utf8");
+  const logout = await fs.readFile(new URL("../src/app/api/admin/auth/logout/route.js", import.meta.url), "utf8");
+  const session = await fs.readFile(new URL("../src/app/api/admin/auth/session/route.js", import.meta.url), "utf8");
+  const workspace = await fs.readFile(new URL("../src/components/admin/AdminWorkspace.js", import.meta.url), "utf8");
+  assert.ok(login.includes("refreshCookieName()"));
+  assert.ok(logout.includes("refreshCookieName()"));
+  assert.ok(session.includes("grant_type=refresh_token"));
+  assert.ok(session.includes("httpOnly: true"));
+  assert.ok(workspace.includes("/api/admin/auth/session"));
+});
+test("generated client asset uploads verify image signatures before writing files", async () => {
+  const fs = await import("node:fs/promises");
+  const route = await fs.readFile(new URL("../templates/client-runtime/src/app/api/client-assets/route.js", import.meta.url), "utf8");
+  assert.ok(route.includes("imageType.signature(bytes)"));
+  assert.ok(route.includes("The image content does not match its file type."));
+  assert.ok(route.includes('["image/png", { extension: "png"'));
 });

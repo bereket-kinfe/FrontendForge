@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const money = (value, currency = "ETB") => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value || 0));
 
@@ -58,6 +58,14 @@ export default function AdminWorkspace() {
   const [error, setError] = useState("");
 
   const headers = useMemo(() => ({ "Content-Type": "application/json" }), []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/auth/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => ({ response, data: await response.json().catch(() => ({})) }))
+      .then(({ response, data }) => { if (active && response.ok && data.ok && data.user) setUser(data.user); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   async function api(url, options = {}) {
     const response = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) }, credentials: "same-origin", cache: "no-store" });
     const data = await response.json().catch(() => ({}));

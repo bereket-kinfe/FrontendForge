@@ -261,7 +261,7 @@ function makeEnvExample(config) {
     "CONTACT_FORM_ENDPOINT=",
     "",
     "# Optional persistent store backend (Supabase/Postgres).",
-    "# Apply migrations 0001_store_platform.sql, 0002_order_permissions.sql, and 0003_structured_catalog_commerce.sql in order.",
+    "# Apply migrations 0001 through 0004 in supabase/migrations in order.",
     "NEXT_PUBLIC_SITE_URL=",
     "SUPABASE_URL=",
     "SUPABASE_ANON_KEY=",
