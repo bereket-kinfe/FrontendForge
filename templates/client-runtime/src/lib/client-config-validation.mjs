@@ -142,12 +142,21 @@ export function validateClientEditableConfig(current, incoming) {
     else theme[key] = value.toUpperCase();
   }
 
+  const requestedFulfillment = Array.isArray(incoming.business?.fulfillment)
+    ? incoming.business.fulfillment
+    : Array.isArray(current.business?.fulfillment) ? current.business.fulfillment : ["pickup"];
+  const fulfillment = [...new Set(requestedFulfillment.filter((item) => item === "pickup" || item === "delivery"))];
+  if (!fulfillment.length) errors.push("Choose at least one available fulfilment method: pickup or delivery.");
+
   const business = {
     ...current.business,
     address: text(incoming.business?.address, 250),
     hours: text(incoming.business?.hours, 250),
     currency: text(incoming.business?.currency || current.business.currency, 3).toUpperCase(),
     deliveryFee: number(incoming.business?.deliveryFee ?? current.business.deliveryFee, "Delivery fee", errors),
+    minimumOrderValue: number(incoming.business?.minimumOrderValue ?? current.business.minimumOrderValue ?? 0, "Minimum order value", errors),
+    freeDeliveryThreshold: number(incoming.business?.freeDeliveryThreshold ?? current.business.freeDeliveryThreshold ?? 0, "Free-delivery threshold", errors),
+    fulfillment,
     locale: text(incoming.business?.locale || current.business.locale, 20)
   };
   if (!/^[A-Z]{3}$/.test(business.currency)) errors.push("Currency must be a 3-letter ISO currency code, such as ETB or USD.");

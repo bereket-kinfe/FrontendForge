@@ -6,7 +6,7 @@ const base = {
   schemaVersion: 2,
   slug: "client-demo",
   brand: { name: "North House", tagline: "Live simply", description: "Furniture for good living", logoUrl: "/brand-logo.svg", heroImageUrl: "/images/hero.webp", galleryImages: [] },
-  business: { address: "Bole, Addis Ababa", hours: "Mon-Sat 9-6", currency: "ETB", deliveryFee: 80, locale: "en-ET" },
+  business: { address: "Bole, Addis Ababa", hours: "Mon-Sat 9-6", currency: "ETB", deliveryFee: 80, minimumOrderValue: 300, freeDeliveryThreshold: 1200, fulfillment: ["pickup", "delivery"], locale: "en-ET" },
   contact: { phone: "+251911123456", whatsapp: "+251911123456", email: "hello@north.example", website: "" },
   theme: { primary: "#58624F", secondary: "#E8E5DC", background: "#F5F3EE", surface: "#FFFEFA", text: "#202321", muted: "#77796F", accent: "#D9D5C8" },
   font: "Manrope + DM Sans",
@@ -117,4 +117,31 @@ test("client editor rejects invalid structured stock, duplicate SKUs and invalid
   const invalidJson = structuredClone(base);
   invalidJson.products[0]._variantsJsonError = true;
   assert.equal(validateClientEditableConfig(base, invalidJson).ok, false);
+});
+
+
+test("client editor preserves delivery, minimum-order, free-delivery and fulfilment settings", () => {
+  const incoming = structuredClone(base);
+  incoming.business.deliveryFee = 95;
+  incoming.business.minimumOrderValue = 450;
+  incoming.business.freeDeliveryThreshold = 1500;
+  incoming.business.fulfillment = ["pickup"];
+  const result = validateClientEditableConfig(base, incoming);
+  assert.equal(result.ok, true);
+  assert.equal(result.config.business.deliveryFee, 95);
+  assert.equal(result.config.business.minimumOrderValue, 450);
+  assert.equal(result.config.business.freeDeliveryThreshold, 1500);
+  assert.deepEqual(result.config.business.fulfillment, ["pickup"]);
+});
+
+test("client editor rejects negative order thresholds and an empty fulfilment selection", () => {
+  const incoming = structuredClone(base);
+  incoming.business.minimumOrderValue = -1;
+  incoming.business.freeDeliveryThreshold = -10;
+  incoming.business.fulfillment = [];
+  const result = validateClientEditableConfig(base, incoming);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((item) => item.includes("Minimum order value")));
+  assert.ok(result.errors.some((item) => item.includes("Free-delivery threshold")));
+  assert.ok(result.errors.some((item) => item.includes("Choose at least one available fulfilment method")));
 });
