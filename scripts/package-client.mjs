@@ -46,7 +46,7 @@ const report = {
   generatedAt: new Date().toISOString(),
   client: slug,
   audit: { ok: audit.ok, passedChecks: audit.passedChecks, warnings: audit.warnings, issues: audit.issues },
-  build: process.env.FRONTENDFORGE_BUILD_VERIFIED === "1" ? "Production build passed via release:client." : "Not run by package:client; use npm run release:client for audit + production build + package.",
+  build: process.env.FRONTENDFORGE_BUILD_VERIFIED === "1" ? "Production build passed in the FrontendForge release workflow." : "Not run by package:client; use npm run release:client for audit + production build + package.",
   secretsIncluded: false
 };
 await fs.writeFile(path.join(staging, "RELEASE-AUDIT.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
