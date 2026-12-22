@@ -277,11 +277,24 @@ ${config.orderEnabled ? `The ordering experience is enabled at \`/order/${config
 The project includes a Supabase/Postgres schema, public catalog/order API routes and a secured \`/admin\` workspace. These are deployment scaffolding until you create the Supabase project, apply the migrations and configure server environment variables.
 
 - Follow \`docs/DATABASE-SETUP.md\` to provision the store, owner account, RLS and API credentials.
-- Apply \`supabase/migrations/0001_store_platform.sql\`, \`0002_order_permissions.sql\` and \`0003_structured_catalog_commerce.sql\` in order in the Supabase SQL editor.
+- Apply all four migrations in `supabase/migrations/` in order: `0001_store_platform.sql` through `0004_atomic_catalog_updates.sql`.
 - Copy \`.env.client.example\` to \`.env.local\`; keep \`SUPABASE_SERVICE_ROLE_KEY\` server-side only.
 - Use \`/admin\` for authenticated product, inventory, order and store-profile operations after setup.
 
 See \`docs/INTEGRATION-PLAN.md\`. Provider selections are setup requirements, not live connections. Do not put private API keys in browser code or this JSON file.
+
+## Deploy this customer website independently
+
+This folder is a standalone Next.js application. It does not call the FrontendForge Studio at runtime. Deploy this project from its own repository or hosting project, and connect its own domain.
+
+1. Create a separate Git repository for this customer project and push this folder (do not include `.env.local` or private keys).
+2. Create a separate hosting project using this repository. Set the build command to `npm run build` and the start command to `npm run start` (or use the hosting provider's Next.js preset).
+3. Configure the customer's domain and HTTPS in that hosting project.
+4. If persistent catalog, orders and admin operations are required, provision a dedicated Supabase project for this customer, apply migrations 0001–0004, create the owner in Supabase Auth and add that user to `store_members` for this store.
+5. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL` and `PUBLIC_SITE_ORIGINS` in the hosting provider's server environment. Never expose the service-role key in a `NEXT_PUBLIC_` variable.
+6. Verify the public storefront, `/admin`, order API and product API on the deployed domain.
+
+Each customer can use a separate hosting project, domain, and Supabase project. The included schema also supports multiple stores in one Supabase project, but use that only when you intentionally operate a shared multi-store backend and have reviewed tenant isolation.
 
 ## Browser QA
 
