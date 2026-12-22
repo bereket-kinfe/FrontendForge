@@ -97,6 +97,8 @@ const required = [
   "src/components/furniture/furniture.css",
   "src/lib/forge/niche-pages.mjs",
   "src/app/sitemap.js",
+  "src/app/robots.js",
+  "src/lib/site-sitemap.mjs",
   "tests/sitemap.test.mjs",
   "tests/multipage-routes.test.mjs",
   "docs/guides/MULTIPAGE-WEBSITE-SYSTEM.md",

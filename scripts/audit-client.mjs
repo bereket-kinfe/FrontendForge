@@ -87,7 +87,8 @@ export function runClientAudit(targetDir = process.cwd()) {
     "src/components/food/ClientFoodProductDetail.js",
     "src/lib/forge/niche-pages.mjs",
     "src/app/sitemap.js",
-    "src/app/robots.js"
+    "src/app/robots.js",
+    "src/lib/site-sitemap.mjs"
   ];
   const missingMultipage = multipageRequired.filter((item) => !fs.existsSync(path.join(targetDir, item)));
   if (missingMultipage.length) issues.push(`Multi-page client runtime is incomplete: ${missingMultipage.join(", ")}`);
