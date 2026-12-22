@@ -106,6 +106,39 @@ test("retail and furniture add-to-bag controls respond", async ({ page }) => {
   }
 });
 
+test("grocery checkout applies minimum order, delivery fee and free-delivery threshold", async ({ page }) => {
+  test.skip(config.slug !== "harvest-market-demo", "Configured grocery checkout regression fixture.");
+  const product = config.products.find((item) => item.id === "harvest-berries");
+  await page.goto("/shop");
+  const card = page.locator(".ff-commerce-card").filter({ hasText: product.name });
+  await card.getByRole("button", { name: /add to bag/i }).click();
+  await page.goto("/cart");
+  await expect(page.locator(".ff-checkout-rule-alert")).toContainText("minimum order");
+  const increase = page.getByRole("button", { name: "Increase " + product.name });
+  await increase.click();
+  await expect(page.locator(".ff-checkout-rule-alert")).toHaveCount(0);
+  await expect(page.locator(".ff-checkout-form-wrap .ff-checkout-total").first()).toContainText("ETB");
+  await expect(page.locator(".ff-checkout-rule-note")).toContainText("free delivery");
+  await increase.click();
+  await increase.click();
+  await expect(page.locator(".ff-checkout-form-wrap .ff-checkout-total").first()).toContainText("Free");
+});
+
+test("grocery pickup-only products force pickup and remove delivery charges", async ({ page }) => {
+  test.skip(config.slug !== "harvest-market-demo", "Configured grocery pickup-only regression fixture.");
+  const product = config.products.find((item) => item.id === "harvest-honey");
+  await page.goto("/shop");
+  const card = page.locator(".ff-commerce-card").filter({ hasText: product.name });
+  await card.getByRole("button", { name: /add to bag/i }).click();
+  await page.goto("/cart");
+  const fulfillment = page.locator('select[name="fulfillment"]');
+  await expect(fulfillment).toHaveValue("Pickup");
+  await expect(fulfillment).toBeDisabled();
+  await expect(page.locator(".ff-checkout-rule-note")).toContainText("pickup-only");
+  await expect(page.locator(".ff-checkout-form-wrap .ff-checkout-total").first()).toContainText("ETB");
+  await expect(page.locator(".ff-checkout-form-wrap .ff-checkout-total").first()).not.toContainText("Free");
+});
+
 test("mobile layout has no horizontal page overflow", async ({ page }) => {
   await page.goto("/");
   const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));

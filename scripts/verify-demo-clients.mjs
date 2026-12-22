@@ -34,6 +34,8 @@ for (const [slug, name, template] of expected) {
     "src/components/client/ClientConfigEditor.js",
     "src/app/api/client-config/route.js",
     "src/app/api/client-assets/route.js",
+    "src/app/sitemap.js",
+    "src/app/robots.js",
     "src/lib/client-config-validation.mjs",
     "src/lib/client-config.mjs",
     "playwright.config.mjs",

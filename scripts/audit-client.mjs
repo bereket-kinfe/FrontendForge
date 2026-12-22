@@ -85,7 +85,9 @@ export function runClientAudit(targetDir = process.cwd()) {
     "src/components/client/ClientCommerceCheckout.js",
     "src/components/commerce/ClientSimpleProductDetail.js",
     "src/components/food/ClientFoodProductDetail.js",
-    "src/lib/forge/niche-pages.mjs"
+    "src/lib/forge/niche-pages.mjs",
+    "src/app/sitemap.js",
+    "src/app/robots.js"
   ];
   const missingMultipage = multipageRequired.filter((item) => !fs.existsSync(path.join(targetDir, item)));
   if (missingMultipage.length) issues.push(`Multi-page client runtime is incomplete: ${missingMultipage.join(", ")}`);
@@ -101,7 +103,8 @@ export function runClientAudit(targetDir = process.cwd()) {
     }
   }
 
-  // Deployment scaffolding must travel with every generated client, not just the master.
+  // Database/admin integrations are optional extensions; a standalone front-end release
+  // must pass its audit without a provisioned backend.
   const backendRequired = [
     "src/app/admin/page.js",
     "src/app/api/admin/auth/login/route.js",
@@ -122,17 +125,17 @@ export function runClientAudit(targetDir = process.cwd()) {
     ".env.client.example"
   ];
   const missingBackend = backendRequired.filter((item) => !fs.existsSync(path.join(targetDir, item)));
-  if (missingBackend.length) issues.push(`Client database/admin foundation is incomplete: ${missingBackend.join(", ")}`);
-  else checks.push({ name: "Supabase schema, public catalog/order APIs, secured admin APIs and setup guide included", status: "PASS" });
+  if (missingBackend.length) warnings.push(`Optional database/admin extension is incomplete: ${missingBackend.join(", ")}`);
+  else checks.push({ name: "Optional database/admin extension files included", status: "PASS" });
 
   const envExample = path.join(targetDir, ".env.client.example");
   if (fs.existsSync(envExample)) {
     const envText = fs.readFileSync(envExample, "utf8");
-    if (!["SUPABASE_URL=", "SUPABASE_ANON_KEY=", "SUPABASE_SERVICE_ROLE_KEY=", "NEXT_PUBLIC_SITE_URL="].every((key) => envText.includes(key))) {
-      issues.push("Client environment example is missing required database/server variables.");
-    } else if (envText.includes("NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY")) {
+    if (envText.includes("NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY")) {
       issues.push("Service-role key must never be exposed with a NEXT_PUBLIC_ prefix.");
-    } else checks.push({ name: "Client environment example includes server-only database placeholders", status: "PASS" });
+    } else if (!["SUPABASE_URL=", "SUPABASE_ANON_KEY=", "SUPABASE_SERVICE_ROLE_KEY=", "NEXT_PUBLIC_SITE_URL="].every((key) => envText.includes(key))) {
+      warnings.push("Optional database environment example is incomplete.");
+    } else checks.push({ name: "Optional database environment example keeps credentials server-side", status: "PASS" });
   }
 
   if (config.template === "furniture") {

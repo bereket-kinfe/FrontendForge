@@ -96,6 +96,8 @@ const required = [
   "src/components/commerce/ClientSimpleProductDetail.js",
   "src/components/furniture/furniture.css",
   "src/lib/forge/niche-pages.mjs",
+  "src/app/sitemap.js",
+  "tests/sitemap.test.mjs",
   "tests/multipage-routes.test.mjs",
   "docs/guides/MULTIPAGE-WEBSITE-SYSTEM.md",
   "tests/food-business-config.test.mjs",

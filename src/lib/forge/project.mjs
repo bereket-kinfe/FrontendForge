@@ -270,20 +270,15 @@ Edit \`src/config/client-project.json\` to update:
 
 Place local images inside \`public/\` and reference them with paths such as \`/images/hero.webp\`. Remote images should use approved HTTPS URLs.
 
-## Ordering, database and integrations
+## Front-end functionality and optional integrations
 
-${config.orderEnabled ? `The ordering experience is enabled at \`/order/${config.slug}\`. It prepares a WhatsApp order message; it does not process payments or persist orders on a server until you configure the database order endpoint.` : "Ordering is not enabled. Implement the client's approved ordering provider before accepting live orders."}
+The customer-facing website is a standalone front-end project. It runs locally without a database, payment gateway, hosted domain or external API credentials. Product catalogs, search, category browsing, product details, browser cart, variant and option selection, delivery and pickup choices, order summaries, contact forms and enquiry handoffs are included in the generated project.
 
-The project includes a Supabase/Postgres schema, public catalog/order API routes and a secured \`/admin\` workspace. These are deployment scaffolding until you create the Supabase project, apply the migrations and configure server environment variables.
+When WhatsApp ordering is enabled, the order page prepares a message for the customer to review and send in WhatsApp. This is an enquiry handoff, not a payment or a confirmed server-side order. When ordering is not enabled, customers can still browse the site and use its contact pages.
 
-- Follow \`docs/DATABASE-SETUP.md\` to provision the store, owner account, RLS and API credentials.
-- Apply all four migrations in \`supabase/migrations/\` in order: \`0001_store_platform.sql\` through \`0004_atomic_catalog_updates.sql\`.
-- Copy \`.env.client.example\` to \`.env.local\`; keep \`SUPABASE_SERVICE_ROLE_KEY\` server-side only.
-- Use \`/admin\` for authenticated product, inventory, order and store-profile operations after setup.
+Database, admin and provider scaffolding is optional future integration work. It is not required to run, edit locally, build or hand over this front-end website. See `docs/INTEGRATION-PLAN.md` only when the client is ready to scope those extensions. Never place private API keys in browser code or `src/config/client-project.json`.
 
-See \`docs/INTEGRATION-PLAN.md\`. Provider selections are setup requirements, not live connections. Do not put private API keys in browser code or this JSON file.
-
-## Deploy this customer website independently
+## Optional deployment when the client is ready
 
 This folder is a standalone Next.js application. It does not call the FrontendForge Studio at runtime. Deploy this project from its own repository or hosting project, and connect its own domain.
 
@@ -331,9 +326,11 @@ This website was built for **${config.brand.name}** as an independent applicatio
 - Configured client theme using the client's brand palette (\`${config.theme.primary}\` / \`${config.theme.secondary}\`).
 - Product/Menu catalog containing ${config.products.length} sample/configured item(s); client approval is required before publication.
 - Pre-flight automated quality audit and verification report.
-- Setup documentation for hosting, domains, and provider credentials.
+- Standalone front-end setup, local editing and customer handover documentation.
+- Optional integration notes for future database, payment and provider work.
 - Local-only Client Website Editor for brand, theme, content and catalog updates.
 - Desktop/mobile browser QA scaffold and release/handover instructions.
+- Live database provisioning, payment processing and a deployed domain are not included in this front-end milestone.
 
 ---
 
