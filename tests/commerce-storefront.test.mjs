@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { normalizeStorefrontProducts, buildStorefrontOrderPayload } from "../src/lib/commerce-storefront.mjs";
 import { normalizePublicOrderPayload } from "../src/lib/server/order-validation.mjs";
 
-const productId = "23e4567-e89b-42d3-a456-426614174000";
+const productId = "123e4567-e89b-42d3-a456-426614174000";
 const row = {
   id: productId, slug: "cotton-shirt", name: "Cotton Shirt", sku: "SHIRT-001",
   category: "Clothing", description: "Soft cotton shirt", price: 1200,
