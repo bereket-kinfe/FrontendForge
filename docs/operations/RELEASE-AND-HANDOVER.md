@@ -38,3 +38,10 @@ npm run package:all
 ```
 
 Each client archive is written to `client-deliverables/<slug>-handover.zip`. For a production release, use `release:client` after dependencies are installed; it stops if the audit or build fails.
+
+
+## CI-generated customer handover packages
+
+The main-branch release workflow packages each generated demo website after all production builds and desktop/mobile browser tests pass. Download the `frontendforge-client-websites` artifact from the successful GitHub Actions run to obtain one independent ZIP per generated client. The separate `playwright-reports` artifact contains browser QA evidence.
+
+The archive is a front-end source handover. A database, payment provider, production domain and hosting account are not prerequisites for this package. Replace demo assets and business details with client-approved content before delivering a real customer copy.

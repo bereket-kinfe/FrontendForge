@@ -43,6 +43,16 @@ jobs:
         run: npm run test:e2e
       - name: All twelve client desktop and mobile browser tests
         run: npm run test:clients:e2e
+      - name: Package all independently generated client websites
+        run: npm run package:all
+        env:
+          FRONTENDFORGE_BUILD_VERIFIED: "1"
+      - name: Upload client website handover archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontendforge-client-websites
+          path: client-deliverables/*.zip
+          if-no-files-found: error
       - name: Upload browser test reports
         if: always()
         uses: actions/upload-artifact@v4

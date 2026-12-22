@@ -25,7 +25,7 @@ Complete this checklist for every generated client copy. Mark each item only aft
 - [ ] Delivery fee appears only for delivery; pickup does not include a delivery fee.
 - [ ] Customer details and order notes appear correctly in the order message.
 - [ ] WhatsApp opens the correct business chat. The customer must press Send; a prepared message is not a confirmed order.
-- [ ] Payment, delivery, inventory, booking and CRM sandbox flows have been tested with approved provider test accounts.
+- [ ] If payment, delivery, inventory, booking or CRM integrations are separately commissioned, test their sandbox flows with approved provider accounts. For a front-end-only release, verify that no interface falsely claims a payment, booking or server-side order has been confirmed.
 
 ## Responsive and accessibility
 - [ ] Test at 360px, 390px, 768px, 1024px and 1440px viewport widths.
