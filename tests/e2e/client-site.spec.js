@@ -262,3 +262,14 @@ test("mobile visitors can open the niche navigation menu", async ({ page }, test
   await expect(menu.locator("nav[aria-label='Mobile navigation']")).toBeVisible();
   expect(await menu.locator("nav a").count()).toBeGreaterThanOrEqual(3);
 });
+
+
+test("store-backed clients expose private order tracking and payment return pages", async ({ page }) => {
+  test.skip(config.integrations?.ordering?.provider !== "FrontendForge Store Orders (Supabase)", "This demo client does not use a live Supabase store.");
+  const tracking = await page.goto("/track-order");
+  expect(tracking?.ok()).toBeTruthy();
+  await expect(page.getByRole("heading", { name: /track your order/i })).toBeVisible();
+  const paymentReturn = await page.goto("/payment-return");
+  expect(paymentReturn?.ok()).toBeTruthy();
+  await expect(page.getByRole("heading", { name: /payment status|checking payment/i })).toBeVisible();
+});

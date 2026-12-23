@@ -78,3 +78,26 @@ test("generated retail product route allows live Supabase products not embedded 
   assert.match(source, /if \(!product && !databaseOrdering\) notFound\(\)/);
   assert.match(source, /Loading product/);
 });
+
+
+test("database-backed retail clients expose private order tracking and payment-return pages", async () => {
+  const fs = await import("node:fs/promises");
+  const trackingPage = await fs.readFile(new URL("../src/app/track-order/page.js", import.meta.url), "utf8");
+  const returnPage = await fs.readFile(new URL("../src/app/payment-return/page.js", import.meta.url), "utf8");
+  const trackingComponent = await fs.readFile(new URL("../src/components/client/ClientOrderTracking.js", import.meta.url), "utf8");
+  const returnComponent = await fs.readFile(new URL("../src/components/client/ClientPaymentReturn.js", import.meta.url), "utf8");
+  assert.match(trackingPage, /FrontendForge Store Orders \(Supabase\)/);
+  assert.match(trackingPage, /ClientOrderTracking/);
+  assert.match(returnPage, /ClientPaymentReturn/);
+  assert.match(trackingComponent, /order-status/);
+  assert.match(trackingComponent, /payments\/chapa\/verify/);
+  assert.match(trackingComponent, /payments\/chapa\/initialize/);
+  assert.match(returnComponent, /payments\/chapa\/verify/);
+});
+
+test("database-backed navigation links customers to private order tracking", async () => {
+  const fs = await import("node:fs/promises");
+  const source = await fs.readFile(new URL("../src/components/client/ClientMultiPage.js", import.meta.url), "utf8");
+  assert.match(source, /Track order/);
+  assert.match(source, /Track an order/);
+});

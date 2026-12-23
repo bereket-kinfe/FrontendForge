@@ -14,9 +14,11 @@ export default function ClientCommerceCheckout({ config, mode = "checkout" }) {
   const [catalogLoading, setCatalogLoading] = useState(databaseOrdering);
   const [submitting, setSubmitting] = useState(false);
   const [successOrder, setSuccessOrder] = useState(null);
+  const [trackingCode, setTrackingCode] = useState("");
   const [form, setForm] = useState({
     name: "", phone: "", email: "", address: "",
     fulfillment: config.business.fulfillment?.includes("delivery") ? "Delivery" : "Pickup",
+    paymentMethod: "pay_at_pickup",
     notes: ""
   });
   const [notice, setNotice] = useState("");
@@ -41,7 +43,12 @@ export default function ClientCommerceCheckout({ config, mode = "checkout" }) {
       if (!response.ok || !data.ok) throw new Error(data.error || "The connected store settings could not be loaded.");
       setStorefront(data.store || null);
       const preferred = data.store?.delivery_enabled ? "Delivery" : (data.store?.pickup_enabled ? "Pickup" : "");
-      if (preferred) setForm((current) => ({ ...current, fulfillment: preferred }));
+      const methods = Array.isArray(data.store?.payment_methods) && data.store.payment_methods.length ? data.store.payment_methods : ["pay_at_pickup"];
+      setForm((current) => ({
+        ...current,
+        ...(preferred ? { fulfillment: preferred } : {}),
+        paymentMethod: methods.includes(current.paymentMethod) ? current.paymentMethod : methods[0]
+      }));
       setNotice("");
     }).catch((error) => {
       if (error.name !== "AbortError") setNotice(error.message || "The connected store settings could not be loaded.");
@@ -65,6 +72,10 @@ export default function ClientCommerceCheckout({ config, mode = "checkout" }) {
   const total = totals.subtotal + deliveryFee;
   const currency = storefront?.currency || config.business.currency || "ETB";
   const locale = config.business.locale || "en";
+  const paymentMethods = (Array.isArray(storefront?.payment_methods) && storefront.payment_methods.length ? storefront.payment_methods : ["pay_at_pickup"])
+    .filter((method) => ["chapa", "pay_at_pickup", "cash_on_delivery", "bank_transfer"].includes(method));
+  const selectedPaymentMethod = paymentMethods.includes(form.paymentMethod) ? form.paymentMethod : (paymentMethods[0] || "pay_at_pickup");
+  const paymentLabels = { chapa: "Chapa online checkout", pay_at_pickup: "Pay at pickup", cash_on_delivery: "Cash on delivery", bank_transfer: "Bank transfer" };
   const money = (value) => {
     try { return new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 }).format(value); }
     catch { return currency + " " + Number(value || 0).toLocaleString(); }
@@ -81,6 +92,24 @@ export default function ClientCommerceCheckout({ config, mode = "checkout" }) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
   }
 
+  async function initializeOnlinePayment(orderNumber, code) {
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/storefront/" + encodeURIComponent(config.business.storeSlug) + "/payments/chapa/initialize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({ order_number: orderNumber, tracking_code: code })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok || !data.checkout_url) throw new Error(data.error || "Chapa payment could not be started.");
+      window.location.assign(data.checkout_url);
+    } catch (error) {
+      setNotice(error.message || "Online payment could not be started. Your order is saved; retry it or use order tracking.");
+    } finally { setSubmitting(false); }
+  }
+
   async function submit(event) {
     event.preventDefault();
     setNotice("");
@@ -94,7 +123,7 @@ export default function ClientCommerceCheckout({ config, mode = "checkout" }) {
     if (databaseOrdering) {
       setSubmitting(true);
       try {
-        const payload = buildStorefrontOrderPayload(cart, { ...form, fulfillment });
+        const payload = buildStorefrontOrderPayload(cart, { ...form, fulfillment, paymentMethod: selectedPaymentMethod });
         const response = await fetch("/api/storefront/" + encodeURIComponent(config.business.storeSlug) + "/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -104,7 +133,17 @@ export default function ClientCommerceCheckout({ config, mode = "checkout" }) {
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.ok) throw new Error(data.error || "Your order could not be submitted. Please review your details and try again.");
-        setSuccessOrder(data.order || {});
+        const code = String(data.tracking_code || "");
+        const savedOrder = { ...(data.order || {}), payment_method: data.order?.payment_method || selectedPaymentMethod };
+        setSuccessOrder(savedOrder);
+        setTrackingCode(code);
+        if (code && savedOrder.order_number) {
+          sessionStorage.setItem("frontendforge:last-order:" + config.slug, JSON.stringify({
+            order_number: savedOrder.order_number,
+            tracking_code: code,
+            payment_method: savedOrder.payment_method
+          }));
+        }
         setCart([]);
         localStorage.setItem(key, "[]");
         setNotice("Your order has been submitted successfully.");
@@ -149,8 +188,15 @@ export default function ClientCommerceCheckout({ config, mode = "checkout" }) {
       {successOrder && <div className="ff-checkout-rule-note" role="status">
         <strong>Order received</strong>
         <p>Reference: {successOrder.order_number || successOrder.id || "Submitted"}</p>
-        <p>Status: {successOrder.status || "pending"}</p>
+        <p>Order status: {successOrder.status || "pending"}</p>
+        <p>Payment status: {successOrder.payment_status || "unpaid"}</p>
         <p>Server-calculated total: {money(Number(successOrder.total ?? total))}</p>
+        {trackingCode && <p><strong>Save this one-time tracking code:</strong> <code>{trackingCode}</code></p>}
+        <p><Link href="/track-order">Track your order ↗</Link></p>
+        {successOrder.payment_method === "chapa" && successOrder.payment_status !== "paid" && trackingCode &&
+          <button type="button" onClick={() => initializeOnlinePayment(successOrder.order_number, trackingCode)} disabled={submitting}>
+            {submitting ? "Opening Chapa…" : "Continue to Chapa payment ↗"}
+          </button>}
       </div>}
       {!cart.length ? <div className="ff-empty-cart"><p>{successOrder ? "Your order has been recorded and your bag is now empty." : "Your bag is empty."}</p><Link className="ff-page-button" href="/shop">Continue shopping ↗</Link></div> : <>
         {cart.map((item) => <article className="ff-checkout-line" key={item.id}>
@@ -173,6 +219,11 @@ export default function ClientCommerceCheckout({ config, mode = "checkout" }) {
           <label>Full name *<input name="name" value={form.name} onChange={update} required autoComplete="name"/></label>
           <label>Phone *<input name="phone" type="tel" value={form.phone} onChange={update} required autoComplete="tel"/></label>
           <label>Email<input name="email" type="email" value={form.email} onChange={update}/></label>
+          {databaseOrdering && <label className="ff-lead-wide">Payment method
+            <select name="paymentMethod" value={selectedPaymentMethod} onChange={update} disabled={paymentMethods.length <= 1}>
+              {paymentMethods.map((method) => <option key={method} value={method}>{paymentLabels[method] || method}</option>)}
+            </select>
+          </label>}
           {allowedFulfillment.length > 1 && <label>Fulfilment<select name="fulfillment" value={fulfillment} onChange={update} disabled={pickupOnly}>
             {allowedFulfillment.map((item) => <option key={item}>{item}</option>)}
           </select></label>}
@@ -189,7 +240,7 @@ export default function ClientCommerceCheckout({ config, mode = "checkout" }) {
         </button>
         {notice && <p role="status" className="ff-lead-feedback">{notice}</p>}
         <small>{databaseOrdering
-          ? "The server rechecks prices, options, delivery rules and stock. No browser-supplied price or total is trusted."
+          ? "The server rechecks prices, options, delivery rules and stock. Chapa payments are verified server-side before the order is confirmed; offline payments are reconciled by the store."
           : "This enquiry does not process payment or confirm stock. The business confirms final availability and charges."}</small>
       </form>
     </section>}

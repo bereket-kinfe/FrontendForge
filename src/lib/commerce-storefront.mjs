@@ -61,7 +61,8 @@ export function buildStorefrontOrderPayload(cart = [], customer = {}) {
       email: String(customer.email || "").trim(),
       address: String(customer.address || "").trim(),
       notes: String(customer.notes || "").trim(),
-      fulfillment: customer.fulfillment === "Delivery" || customer.fulfillment === "delivery" ? "delivery" : "pickup"
+      fulfillment: customer.fulfillment === "Delivery" || customer.fulfillment === "delivery" ? "delivery" : "pickup",
+      ...(customer.paymentMethod || customer.payment_method ? { payment_method: customer.paymentMethod || customer.payment_method } : {})
     },
     items: cart.map((item) => {
       const productId = String(item.productId || item.product_id || "");

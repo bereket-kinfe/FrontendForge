@@ -17,7 +17,7 @@ export async function GET(request) {
   const access = await authorizeStore(request, searchParams.get("storeSlug"));
   if (!access.ok) return json({ ok: false, error: access.error }, access.status);
   try {
-    const rows = await supabaseRequest(`/rest/v1/stores?id=eq.${access.store.id}&select=id,slug,name,tagline,description,address,opening_hours,locale,currency,delivery_fee,delivery_enabled,pickup_enabled,minimum_order_value,free_delivery_threshold,logo_url,hero_image_url,theme,contact&limit=1`, { admin: true });
+    const rows = await supabaseRequest(`/rest/v1/stores?id=eq.${access.store.id}&select=id,slug,name,tagline,description,address,opening_hours,locale,currency,delivery_fee,delivery_enabled,pickup_enabled,minimum_order_value,free_delivery_threshold,payment_methods,logo_url,hero_image_url,theme,contact&limit=1`, { admin: true });
     return json({ ok: true, store: rows?.[0] || null });
   } catch (error) { return json({ ok: false, error: error.message }, error.status || 502); }
 }
@@ -32,6 +32,22 @@ export async function PATCH(request) {
     const updates = {};
     const stringFields = { name: 120, tagline: 240, description: 2000, address: 500, opening_hours: 240, locale: 20 };
     for (const [key, max] of Object.entries(stringFields)) if (key in input) updates[key] = text(input[key], max);
+    const finalCurrency = ("currency" in input ? text(input.currency, 3).toUpperCase() : access.store.currency) || "ETB";
+    const finalMethods = ("payment_methods" in input ? input.payment_methods : access.store.payment_methods) || ["pay_at_pickup"];
+    if (Array.isArray(finalMethods) && finalMethods.includes("chapa") && finalCurrency !== "ETB") {
+      return json({ ok: false, error: "Chapa checkout is currently configured for ETB stores only. Disable Chapa before changing currency." }, 400);
+    }
+    if ("payment_methods" in input) {
+      const methods = input.payment_methods;
+      const supported = ["chapa", "pay_at_pickup", "cash_on_delivery", "bank_transfer"];
+      if (!Array.isArray(methods) || methods.length < 1 || methods.length > supported.length || methods.some((method) => !supported.includes(method)) || new Set(methods).size !== methods.length) {
+        return json({ ok: false, error: "Choose at least one supported payment method without duplicates." }, 400);
+      }
+      if (methods.includes("chapa") && (!process.env.CHAPA_SECRET_KEY || !process.env.CHAPA_WEBHOOK_SECRET)) {
+        return json({ ok: false, error: "Configure both CHAPA_SECRET_KEY and CHAPA_WEBHOOK_SECRET on the server before enabling Chapa payments." }, 400);
+      }
+      updates.payment_methods = methods;
+    }
     if ("currency" in input) {
       const currency = text(input.currency, 3).toUpperCase();
       if (!/^[A-Z]{3}$/.test(currency)) return json({ ok: false, error: "Currency must be a 3-letter ISO code." }, 400);

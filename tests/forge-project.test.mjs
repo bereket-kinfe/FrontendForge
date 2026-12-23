@@ -336,14 +336,32 @@ test("Supabase order integration is documented in the generated client handover"
   const readme = makeClientReadme(config);
   assert.match(plan, /Connected Supabase store slug: north-house/);
   assert.match(plan, /create_store_order/);
-  assert.match(plan, /Orders are created pending/);
+  assert.match(plan, /CHAPA_SECRET_KEY/);
   assert.match(readme, /live Supabase order submission/);
   assert.match(readme, /north-house/);
-  assert.match(readme, /payment processing is a separate integration/);
+  assert.match(readme, /Chapa online checkout/);
 });
 
 
 test("Builder exposes the connected Supabase storefront ordering provider", () => {
   const ordering = integrationOptions.find((item) => item.id === "ordering");
   assert.ok(ordering.choices.includes("FrontendForge Store Orders (Supabase)"));
+});
+
+
+test("Supabase order integration handover includes webhook, tracking, payment and migration setup", () => {
+  const input = structuredClone(validInput);
+  input.template = "ecommerce";
+  input.business.storeSlug = "north-house";
+  input.integrations.ordering.provider = "FrontendForge Store Orders (Supabase)";
+  const config = normalizeForgePayload(input);
+  const plan = makeIntegrationPlan(config);
+  const readme = makeClientReadme(config);
+  assert.match(plan, /CHAPA_WEBHOOK_SECRET/);
+  assert.match(plan, /0001–0005/);
+  assert.match(readme, /track-order/);
+  assert.match(readme, /payment-return/);
+  assert.match(readme, /32-character tracking code/);
+  assert.match(readme, /\/api\/webhooks\/chapa/);
+  assert.match(readme, /Telebirr availability depends on that account/);
 });

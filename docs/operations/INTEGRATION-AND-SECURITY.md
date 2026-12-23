@@ -31,3 +31,11 @@ FrontendForge's builder records the business tools chosen during a client brief.
 | Contact | Where do submissions go? What consent, anti-spam and retention rules apply? |
 
 `/.env.client.example` is a non-secret placeholder only. Rename/copy it to `.env.local` when the real server-side integration is implemented, and keep that local file out of version control.
+
+## Chapa hosted checkout and order tracking
+
+The FrontendForge Store Orders integration supports Chapa's hosted v1 checkout for ETB stores. The customer is redirected to the exact checkout URL returned by Chapa. A redirect is not proof of payment: the server verifies the transaction reference, amount and currency through Chapa's verification endpoint before marking the ledger paid. The webhook endpoint validates the configured HMAC signature against the raw request body (and Chapa's canonical JSON serialization) and re-verifies transaction details before applying an idempotent database transition.
+
+Set `CHAPA_SECRET_KEY` and `CHAPA_WEBHOOK_SECRET` as server-only environment variables, and register `https://<client-domain>/api/webhooks/chapa` in the Chapa dashboard. The hosted page displays methods enabled for the merchant account; Telebirr availability depends on that account. This integration does not directly initiate a named mobile-wallet charge. Offline methods require authorised staff reconciliation in Store Admin.
+
+Customer tracking uses a random 32-character code. Only its SHA-256 hash is stored in the database, and the customer must keep the raw code private. Paid orders cannot be cancelled without provider refund/reversal reconciliation; inventory and fulfilment review remain store-team responsibilities after a refund event.

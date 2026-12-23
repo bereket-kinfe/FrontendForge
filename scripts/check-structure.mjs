@@ -122,6 +122,7 @@ const required = [
   "docs/guides/SERVICE-SCOPE-GUIDE.md"
 ];
 
+required.push(...["src/lib/server/chapa.mjs","src/lib/server/order-tracking.mjs","src/app/api/storefront/[slug]/order-status/route.js","src/app/api/storefront/[slug]/payments/chapa/initialize/route.js","src/app/api/storefront/[slug]/payments/chapa/verify/route.js","src/app/api/webhooks/chapa/route.js","src/app/track-order/page.js","src/app/payment-return/page.js","src/components/client/ClientOrderTracking.js","src/components/client/ClientPaymentReturn.js","src/components/client/order-payment.css","supabase/migrations/0005_payment_tracking.sql","tests/payment-flow.test.mjs"]);
 const missing = required.filter((file) => !fs.existsSync(path.resolve(file)));
 if (missing.length) {
   console.error("FrontendForge structure check failed. Missing files:");

@@ -34,6 +34,13 @@ export function normalizePublicOrderPayload(input = {}) {
     notes: cut(customerInput.notes, 1000),
     fulfillment: customerInput.fulfillment === "delivery" ? "delivery" : "pickup"
   };
+  if (customerInput.payment_method !== undefined) {
+    const paymentMethod = String(customerInput.payment_method || "");
+    if (!["chapa", "pay_at_pickup", "cash_on_delivery", "bank_transfer"].includes(paymentMethod)) {
+      return { ok: false, error: "Choose a supported payment method." };
+    }
+    customer.payment_method = paymentMethod;
+  }
   if (customer.name.length < 2 || customer.phone.length < 5) return { ok: false, error: "Enter a valid customer name and phone number." };
   if (customer.email && !EMAIL.test(customer.email)) return { ok: false, error: "Enter a valid email address." };
   if (customer.fulfillment === "delivery" && !customer.address) return { ok: false, error: "A delivery address is required." };

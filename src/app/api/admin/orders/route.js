@@ -10,7 +10,7 @@ export async function GET(request) {
   const access = await authorizeStore(request, searchParams.get("storeSlug"));
   if (!access.ok) return json({ ok: false, error: access.error }, access.status);
   try {
-    const orders = await supabaseRequest(`/rest/v1/orders?store_id=eq.${access.store.id}&select=*,order_items(*)&order=created_at.desc&limit=100`, { admin: true });
+    const orders = await supabaseRequest(`/rest/v1/orders?store_id=eq.${access.store.id}&select=*,order_items(*),store_payments(id,provider,status,merchant_reference,provider_reference,amount,currency,payment_method,provider_payload,created_at,verified_at)&order=created_at.desc&limit=100`, { admin: true });
     return json({ ok: true, orders });
   } catch (error) { return json({ ok: false, error: error.message }, error.status || 502); }
 }
@@ -23,10 +23,16 @@ export async function PATCH(request) {
     if (!access.ok) return json({ ok: false, error: access.error }, access.status);
     const orderId = String(body.orderId || "");
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json({ ok: false, error: "Invalid order ID." }, 400);
-    let result;
+    if (body.action === "record-payment") {
+      const result = await supabaseRequest("/rest/v1/rpc/record_manual_store_payment", {
+        method: "POST", accessToken: access.token,
+        body: { p_order_id: orderId, p_reference: String(body.reference || "").slice(0, 100) }
+      });
+      return json({ ok: true, result });
+    }
     const allowed = ["confirmed", "preparing", "ready", "completed", "cancelled"];
     if (!allowed.includes(body.status)) return json({ ok: false, error: "Unsupported order status transition." }, 400);
-    result = await supabaseRequest("/rest/v1/rpc/update_store_order_status", {
+    const result = await supabaseRequest("/rest/v1/rpc/update_store_order_status", {
       method: "POST", accessToken: access.token,
       body: { p_order_id: orderId, p_status: body.status }
     });
