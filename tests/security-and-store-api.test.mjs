@@ -252,7 +252,7 @@ test("payment and tracking APIs never accept browser-calculated prices", async (
   const verify = await fs.readFile(new URL("../src/app/api/storefront/[slug]/payments/chapa/verify/route.js", import.meta.url), "utf8");
   const tracking = await fs.readFile(new URL("../src/app/api/storefront/[slug]/order-status/route.js", import.meta.url), "utf8");
   assert.match(initialize, /reserve_store_payment/);
-  assert.match(initialize, /order\.total/);
+  assert.match(initialize, /reservation\.amount/);
   assert.doesNotMatch(initialize, /body\.amount|body\.total/);
   assert.match(verify, /amountMinor !== Number\(payment\.amount_minor\)/);
   assert.match(tracking, /tracking_token_hash=eq/);
