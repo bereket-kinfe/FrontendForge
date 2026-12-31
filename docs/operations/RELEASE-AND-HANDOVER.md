@@ -12,7 +12,17 @@ The release workflow:
 3. Stops immediately if either stage fails.
 4. Packages a secret-free handover ZIP in `client-deliverables/<slug>-handover.zip`.
 
-The package excludes `.env.local`, `.env`, `node_modules`, `.next`, `.git`, test reports and build output. It includes the client source, public assets, package manifests, configuration, docs, tests and a release audit report.
+The package excludes `.env.local`, `.env`, `node_modules`, `.next`, `.git`, test reports and build output. It includes the client source, public assets, package manifests and lockfile, runtime version metadata, configuration, docs, tests and a release audit report.
+
+Generated client projects install their own dependencies with `npm ci`; do not rely on the master project's `node_modules`. The locked environment is also used by client production builds and browser QA.
+
+To update the generated local editor/runtime from the FrontendForge master project:
+
+```bash
+npm run upgrade:client-runtime -- <client-slug>
+```
+
+Runtime updates are versioned in `templates/client-runtime/runtime-manifest.json`; bump its semantic version whenever a managed runtime file changes. The updater checks file hashes and stops without changing the project when it detects client edits or missing legacy baseline metadata.
 
 To create an audit-checked package without rerunning the production build:
 

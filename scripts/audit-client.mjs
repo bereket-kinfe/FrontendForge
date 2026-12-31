@@ -55,6 +55,25 @@ export function runClientAudit(targetDir = process.cwd()) {
     };
   }
 
+  if (fs.existsSync(pkgPath)) {
+    const lockPath = path.join(targetDir, "package-lock.json");
+    if (!fs.existsSync(lockPath)) {
+      issues.push("package-lock.json is missing; create a client-specific lockfile before release.");
+    } else {
+      try {
+        const clientPackage = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+        const lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+        const lockRoot = lock.packages?.[""];
+        if (!lockRoot || lock.name !== clientPackage.name || lock.version !== clientPackage.version ||
+            lockRoot.name !== clientPackage.name || lockRoot.version !== clientPackage.version) {
+          issues.push("package-lock.json root identity does not match the client package.json.");
+        } else checks.push({ name: "Client-specific dependency lockfile verified", status: "PASS" });
+      } catch (error) {
+        issues.push(`package-lock.json is invalid: ${error.message}`);
+      }
+    }
+  }
+
   let config;
   try {
     config = JSON.parse(fs.readFileSync(configPath, "utf8"));
@@ -65,6 +84,17 @@ export function runClientAudit(targetDir = process.cwd()) {
 
   if (fs.existsSync(pkgPath)) checks.push({ name: "package.json verified", status: "PASS" });
   else issues.push("package.json is missing.");
+  const runtimeStatePath = path.join(targetDir, "frontendforge-runtime.json");
+  if (fs.existsSync(runtimeStatePath)) {
+    try {
+      const runtimeState = JSON.parse(fs.readFileSync(runtimeStatePath, "utf8"));
+      if (runtimeState.schemaVersion !== 1 || !/^\d+\.\d+\.\d+$/.test(runtimeState.version) || !runtimeState.files || typeof runtimeState.files !== "object") {
+        issues.push("FrontendForge runtime upgrade metadata is invalid.");
+      } else checks.push({ name: `FrontendForge client runtime tracked (${runtimeState.version})`, status: "PASS" });
+    } catch (error) {
+      issues.push(`FrontendForge runtime upgrade metadata is invalid: ${error.message}`);
+    }
+  } else warnings.push("FrontendForge runtime upgrade metadata is missing; automated runtime updates are unavailable for this legacy project.");
   if (fs.existsSync(path.join(targetDir, "playwright.config.mjs")) && fs.existsSync(path.join(targetDir, "tests", "e2e", "client-site.spec.js"))) {
     checks.push({ name: "Desktop/mobile Playwright smoke tests included", status: "PASS" });
   } else warnings.push("Playwright browser QA scaffold is missing; add it before release.");

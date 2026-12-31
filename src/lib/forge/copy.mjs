@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeClientReadme, makeIntegrationPlan, makeClientHandoverDoc } from "./project.mjs";
 import { getNichePages, getNicheNavigation } from "./niche-pages.mjs";
+import { createClientRuntimeState, readClientRuntimeManifest } from "./client-runtime.mjs";
 
 export function makeRootPageSource() {
   return `import ClientProjectHome from "@/components/client/ClientProjectHome";
@@ -379,7 +380,15 @@ export async function createClientProjectCopy(projectRoot, config) {
     try { await fs.access(runtimeRoot); } catch { runtimeSource = path.join(repositoryRoot, "templates", "client-runtime"); }
     const playwrightConfigSource = path.join(projectRoot, "playwright.config.mjs");
     const e2eSpecSource = path.join(projectRoot, "tests", "e2e", "client-site.spec.js");
-    await fs.cp(runtimeSource, stagedProject, { recursive: true, force: true });
+    const runtimeManifest = await readClientRuntimeManifest(runtimeSource);
+    const runtimeState = await createClientRuntimeState(runtimeSource, runtimeManifest);
+    for (const relativePath of runtimeManifest.files) {
+      const source = path.join(runtimeSource, ...relativePath.split("/"));
+      const destination = path.join(stagedProject, ...relativePath.split("/"));
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      await fs.copyFile(source, destination);
+    }
+    await fs.writeFile(path.join(stagedProject, "frontendforge-runtime.json"), `${JSON.stringify(runtimeState, null, 2)}\n`, "utf8");
     await fs.copyFile(playwrightConfigSource, path.join(stagedProject, "playwright.config.mjs")).catch(async () => fs.copyFile(path.join(repositoryRoot, "playwright.config.mjs"), path.join(stagedProject, "playwright.config.mjs")));
     await fs.mkdir(path.join(stagedProject, "tests", "e2e"), { recursive: true });
     await fs.copyFile(e2eSpecSource, path.join(stagedProject, "tests", "e2e", "client-site.spec.js")).catch(async () => fs.copyFile(path.join(repositoryRoot, "tests", "e2e", "client-site.spec.js"), path.join(stagedProject, "tests", "e2e", "client-site.spec.js")));
@@ -456,7 +465,7 @@ import { fileURLToPath } from "node:url";\n\nexport function readClientConfig() 
       start: "next start",
       "audit:client": "node scripts/audit-client.mjs",
       "test:e2e": "playwright test",
-      "install:e2e": "npm install --save-dev @playwright/test@1.65.1 && npx playwright install chromium"
+      "install:e2e": "playwright install chromium"
     };
     await fs.writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`, "utf8");
     const lockPath = path.join(stagedProject, "package-lock.json");

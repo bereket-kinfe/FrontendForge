@@ -2,37 +2,74 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { parseDemoSelection, selectDemoClients } from "./demo-registry.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectsRoot = path.join(root, "client-projects");
+let selection;
+try {
+  selection = parseDemoSelection(process.argv.slice(2));
+} catch (error) {
+  console.error(error.message);
+  process.exit(2);
+}
 const entries = (await fs.readdir(projectsRoot, { withFileTypes: true }).catch(() => []))
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   .sort();
-if (!entries.length) {
+let slugs = entries;
+if (selection.demo) {
+  try {
+    slugs = selectDemoClients(selection).map((client) => client.slug);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
+} else if (selection.slugs.length) {
+  slugs = selection.slugs;
+}
+if (slugs.some((slug) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) {
+  console.error("Client slugs must contain only lowercase letters, numbers and hyphens.");
+  process.exit(2);
+}
+if (!slugs.length) {
   console.error("No client projects found. Run npm run generate:demo-clients first.");
   process.exit(2);
 }
-const nextPackage = path.join(root, "node_modules", "next", "package.json");
-try { await fs.access(nextPackage); }
-catch {
-  console.error("The master dependencies are not installed. Run npm ci in the FrontendForge root, then rerun npm run build:clients.");
-  process.exit(2);
-}
 const results = [];
-for (const slug of entries) {
+for (const slug of slugs) {
   const clientDir = path.join(projectsRoot, slug);
   const packageJson = path.join(clientDir, "package.json");
-  try { await fs.access(packageJson); }
-  catch { results.push({ slug, status: "SKIPPED", reason: "package.json missing" }); continue; }
-  console.log(`\n=== Production build: ${slug} ===`);
-  const result = spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "build"], {
+  const lockFile = path.join(clientDir, "package-lock.json");
+  try {
+    await fs.access(packageJson);
+    await fs.access(lockFile);
+  } catch {
+    results.push({ slug, status: "FAIL", reason: "package.json or package-lock.json missing" });
+    continue;
+  }
+  const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
+  console.log(`\n=== Install isolated dependencies: ${slug} ===`);
+  const install = spawnSync(npmCommand, ["ci", "--prefer-offline", "--no-audit", "--no-fund"], {
     cwd: clientDir,
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
     stdio: "inherit",
-    windowsHide: true
+    windowsHide: true,
+    shell: process.platform === "win32"
   });
-  results.push({ slug, status: result.status === 0 ? "PASS" : "FAIL", exitCode: result.status ?? 1 });
+  if (install.status !== 0) {
+    results.push({ slug, status: "FAIL", stage: "install", exitCode: install.status ?? 1 });
+    continue;
+  }
+  console.log(`\n=== Production build: ${slug} ===`);
+  const result = spawnSync(npmCommand, ["run", "build"], {
+    cwd: clientDir,
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
+    stdio: "inherit",
+    windowsHide: true,
+    shell: process.platform === "win32"
+  });
+  results.push({ slug, status: result.status === 0 ? "PASS" : "FAIL", stage: "build", exitCode: result.status ?? 1 });
 }
 const report = { generatedAt: new Date().toISOString(), total: results.length, passed: results.filter((item) => item.status === "PASS").length, failed: results.filter((item) => item.status === "FAIL").length, results };
 await fs.writeFile(path.join(root, "client-build-report.json"), JSON.stringify(report, null, 2) + "\n");

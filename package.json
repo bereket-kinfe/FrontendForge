@@ -21,6 +21,7 @@
     "release:all": "node scripts/release-all-clients.mjs",
     "package:all": "node scripts/package-all-clients.mjs",
     "build:clients": "node scripts/build-all-clients.mjs",
+    "upgrade:client-runtime": "node scripts/upgrade-client-runtime.mjs",
     "test:release": "npm run test:all && npm run build && npm run build:clients && npm run test:e2e && npm run test:clients:e2e",
     "check:sql": "node scripts/check-supabase-schema.mjs"
   },

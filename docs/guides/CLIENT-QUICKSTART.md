@@ -38,7 +38,7 @@ The master project is not overwritten. A duplicate slug is rejected rather than 
 After successful creation, open that new directory in VS Code and run:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -109,6 +109,18 @@ Use `docs/CLIENT-SETUP.md`, `docs/INTEGRATION-PLAN.md` and `docs/LAUNCH-CHECKLIS
 - Keyboard-only navigation, focus visibility, labels, alt text, color contrast and reduced motion
 - Console errors, image loading, metadata and broken routes
 - `npm run check:structure`, `npm test` and `npm run build`
+
+Generated projects include their own package lockfile. Run `npm ci` inside each project rather than relying on the FrontendForge root `node_modules`; this keeps builds reproducible and the dependency tree independent.
+
+## Updating the managed client runtime
+
+Generated projects record the managed local-editor runtime version and checksums in `frontendforge-runtime.json`. After FrontendForge publishes an updated runtime, run this from the master project:
+
+```bash
+npm run upgrade:client-runtime -- <client-slug>
+```
+
+The updater only changes tracked runtime files that still match the previous generated version. It stops without applying changes if a client edited a managed file. Legacy projects without runtime metadata require manual review or regeneration before automated updates.
 
 Protect the Studio root (`/`), `/components` and `/docs` routes before a public launch, unless the client has explicitly commissioned those pages.
 

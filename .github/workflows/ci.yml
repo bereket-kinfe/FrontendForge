@@ -5,6 +5,20 @@ on:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      demo_template:
+        description: "Optional targeted demo starter for build, browser QA, and handover"
+        type: choice
+        required: false
+        default: all
+        options:
+          - all
+          - cafe
+          - restaurant
+          - foodDelivery
+          - grocery
+          - ecommerce
+          - furniture
 
 permissions:
   contents: read
@@ -33,18 +47,33 @@ jobs:
         run: npm run verify:demo-clients
       - name: Build master studio
         run: npm run build
-      - name: Build all twelve generated client sites
-        run: npm run build:clients
+      - name: Build selected generated client sites with isolated dependencies
+        run: |
+          if [ "${{ github.event.inputs.demo_template || 'all' }}" = "all" ]; then
+            npm run build:clients -- --demo
+          else
+            npm run build:clients -- --template "${{ github.event.inputs.demo_template }}"
+          fi
       - name: Install Playwright and Chromium
         run: |
           npm run install:e2e
           npx playwright install --with-deps chromium
       - name: Master desktop and mobile browser tests
         run: npm run test:e2e
-      - name: All twelve client desktop and mobile browser tests
-        run: npm run test:clients:e2e
-      - name: Package all independently generated client websites
-        run: npm run package:all
+      - name: Selected client desktop and mobile browser tests
+        run: |
+          if [ "${{ github.event.inputs.demo_template || 'all' }}" = "all" ]; then
+            npm run test:clients:e2e -- --demo
+          else
+            npm run test:clients:e2e -- --template "${{ github.event.inputs.demo_template }}"
+          fi
+      - name: Package selected independently generated client websites
+        run: |
+          if [ "${{ github.event.inputs.demo_template || 'all' }}" = "all" ]; then
+            npm run package:all -- --demo
+          else
+            npm run package:all -- --template "${{ github.event.inputs.demo_template }}"
+          fi
         env:
           FRONTENDFORGE_BUILD_VERIFIED: "1"
       - name: Upload client website handover archives

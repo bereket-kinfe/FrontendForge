@@ -11,7 +11,9 @@ client-projects/
 # Generated handover archives and browser test artifacts
 client-deliverables/
 playwright-report/
+playwright-report-master/
 test-results/
+client-build-report.json
 
 # Local FrontendForge QA and build history
 .frontendforge-status/

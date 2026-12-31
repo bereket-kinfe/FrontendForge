@@ -10,6 +10,8 @@ frontendforge-pro/
 │   └── operations/          # client intake, QA, security and launch
 ├── public/                  # static images, logos, icons and fonts
 ├── scripts/                 # local generation, audits and structure checks
+│   ├── demo-registry.mjs    # canonical demo fixtures and targeted selection
+│   └── upgrade-client-runtime.mjs # conflict-safe managed runtime updates
 ├── tests/                   # unit, integration and generator tests
 ├── src/
 │   ├── app/                 # Next.js routes, layouts and API endpoints
@@ -34,6 +36,7 @@ frontendforge-pro/
 │   │   └── forge/             # useForgeProjects, useForgeBuilder and useDesignVersions
 │   ├── lib/
 │   │   ├── forge/             # white-label generator, starter registry, editor config/history, Studio config and shared slug helper
+│   │   │   └── client-runtime.mjs # managed-file hashes and safe client runtime updates
 │   │   └── adapters/          # integration adapter contracts
 │   └── schemas/              # shared data contracts
 ├── client-projects/          # generated, independent client copies (gitignored)
@@ -58,8 +61,10 @@ frontendforge-pro/
 
 1. The Forge wizard submits a selected starter and client configuration.
 2. `src/lib/forge/project.mjs` validates and normalizes brand, theme, sections, products and integration choices.
-3. `src/lib/forge/copy.mjs` copies the master into a new client folder, excluding secrets, build output, dependencies and existing client folders.
+3. `src/lib/forge/copy.mjs` copies the master into a new client folder, excluding secrets, build output, dependencies and existing client folders. It writes a client-specific lockfile and managed-runtime hash manifest.
 4. The generated site reads `src/config/client-project.json` and renders the chosen starter experience.
-5. The client project is audited and independently built before deployment.
+5. The client project is audited and its own dependencies are installed from its lockfile before its independent production build.
+
+Demo fixtures live in `scripts/demo-registry.mjs`; generation, verification, targeted builds, browser QA and CI all select from this registry. The files managed by the local client editor are versioned in `templates/client-runtime/runtime-manifest.json`. Automated runtime updates stop if a managed file no longer matches its recorded hash.
 
 Legacy import shims at `src/lib/forge-project.mjs` and `src/lib/forge-copy.mjs` remain temporarily for compatibility with older scripts. New code should import from `src/lib/forge/`.

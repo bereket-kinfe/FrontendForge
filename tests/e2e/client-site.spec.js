@@ -106,27 +106,43 @@ test("retail and furniture add-to-bag controls respond", async ({ page }) => {
   }
 });
 
+test("retail checkout keeps the selected item across routes", async ({ page }) => {
+  test.skip(!["ecommerce", "grocery"].includes(config.template), "Retail storefront checkout journey.");
+  const product = config.products[0];
+  await page.goto("/shop");
+  const card = page.locator(".ff-commerce-card").filter({ hasText: product.name });
+  await card.getByRole("button", { name: /add to bag/i }).click();
+  await page.goto("/cart");
+  await expect(page.locator("body")).toContainText(product.name);
+  await page.goto("/checkout");
+  await expect(page.locator("body")).toContainText(product.name);
+});
+
 test("grocery checkout applies minimum order, delivery fee and free-delivery threshold", async ({ page }) => {
-  test.skip(config.slug !== "harvest-market-demo", "Configured grocery checkout regression fixture.");
-  const product = config.products.find((item) => item.id === "harvest-berries");
+  test.skip(config.template !== "grocery" || !config.business.minimumOrderValue ||
+    config.business.freeDeliveryThreshold <= config.business.minimumOrderValue, "This grocery demo does not configure checkout thresholds.");
+  const product = config.products.find((item) => item.deliveryEligible !== false && item.price < config.business.minimumOrderValue);
+  test.skip(!product, "No eligible product is priced below the minimum order.");
   await page.goto("/shop");
   const card = page.locator(".ff-commerce-card").filter({ hasText: product.name });
   await card.getByRole("button", { name: /add to bag/i }).click();
   await page.goto("/cart");
   await expect(page.locator(".ff-checkout-rule-alert")).toContainText(/minimum order/i);
   const increase = page.getByRole("button", { name: "Increase " + product.name });
-  await increase.click();
+  const minimumQuantity = Math.ceil(config.business.minimumOrderValue / product.price);
+  const freeDeliveryQuantity = Math.ceil(config.business.freeDeliveryThreshold / product.price);
+  for (let quantity = 1; quantity < minimumQuantity; quantity += 1) await increase.click();
   await expect(page.locator(".ff-checkout-rule-alert")).toHaveCount(0);
   await expect(page.locator(".ff-checkout-form-wrap .ff-checkout-total").first()).toContainText("ETB");
   await expect(page.locator(".ff-checkout-rule-note")).toContainText("free delivery");
-  await increase.click();
-  await increase.click();
+  for (let quantity = minimumQuantity; quantity < freeDeliveryQuantity; quantity += 1) await increase.click();
   await expect(page.locator(".ff-checkout-form-wrap .ff-checkout-total").first()).toContainText("Free");
 });
 
 test("grocery pickup-only products force pickup and remove delivery charges", async ({ page }) => {
-  test.skip(config.slug !== "harvest-market-demo", "Configured grocery pickup-only regression fixture.");
-  const product = config.products.find((item) => item.id === "harvest-honey");
+  test.skip(config.template !== "grocery" || !config.business.deliveryFee, "Grocery pickup-only regression flow.");
+  const product = config.products.find((item) => item.deliveryEligible === false);
+  test.skip(!product, "No pickup-only grocery product is configured.");
   await page.goto("/shop");
   const card = page.locator(".ff-commerce-card").filter({ hasText: product.name });
   await card.getByRole("button", { name: /add to bag/i }).click();
@@ -168,7 +184,8 @@ test("furniture product variants remain in the same client enquiry cart through 
 });
 
 test("generated furniture checkout enforces minimum order, delivery fee and free-delivery threshold", async ({ page }) => {
-  test.skip(config.slug !== "beetle-home-demo", "Configured furniture order-rule demo.");
+  test.skip(config.template !== "furniture" || !config.business.minimumOrderValue ||
+    config.business.freeDeliveryThreshold <= config.business.minimumOrderValue, "This furniture demo does not configure checkout thresholds.");
   const product = config.products[0];
   await page.goto("/");
   const card = page.locator(".furniture-product-card").filter({ hasText: product.name });
@@ -180,20 +197,22 @@ test("generated furniture checkout enforces minimum order, delivery fee and free
   const summary = page.locator(".furniture-checkout-summary");
   const deliveryRow = summary.locator(".sum-total").filter({ hasText: "Delivery fee" });
   await expect(summary).toContainText(/Minimum order:/i);
-  await expect(deliveryRow).toContainText(/150/);
+  await expect(deliveryRow).toContainText(String(config.business.deliveryFee));
 
   const addOne = summary.getByRole("button", { name: "Increase " + product.name });
-  await addOne.click();
+  const minimumQuantity = Math.ceil(config.business.minimumOrderValue / product.price);
+  const freeDeliveryQuantity = Math.ceil(config.business.freeDeliveryThreshold / product.price);
+  for (let quantity = 1; quantity < minimumQuantity; quantity += 1) await addOne.click();
   await expect(summary).not.toContainText(/Minimum order:/i);
-  await expect(deliveryRow).toContainText(/150/);
+  await expect(deliveryRow).toContainText(String(config.business.deliveryFee));
 
-  await addOne.click();
-  await expect(summary).toContainText("Free delivery threshold reached.");
+  for (let quantity = minimumQuantity; quantity < freeDeliveryQuantity; quantity += 1) await addOne.click();
+  await expect(summary).toContainText(/Free delivery threshold reached\./i);
   await expect(deliveryRow).toContainText("Free");
 });
 
 test("generated furniture pickup-only products force showroom pickup", async ({ page }) => {
-  test.skip(config.slug !== "beetle-home-demo", "Configured furniture pickup-only demo.");
+  test.skip(config.template !== "furniture", "Furniture pickup-only regression flow.");
   const product = config.products.find((item) => item.deliveryEligible === false);
   test.skip(!product, "No pickup-only furniture demo product is configured.");
   await page.goto("/products/" + encodeURIComponent(product.id));
@@ -205,11 +224,18 @@ test("generated furniture pickup-only products force showroom pickup", async ({ 
 });
 
 test("generated food checkout applies minimum order, delivery fee and free delivery", async ({ page }) => {
-  test.skip(config.slug !== "foodie-kitchen-demo", "Configured food-order rules demo.");
+  const productsByPrice = [...(config.products || [])].sort((left, right) => left.price - right.price);
+  const firstProduct = productsByPrice[0];
+  const secondProduct = productsByPrice.at(-1);
+  test.skip(!["cafe", "restaurant", "foodDelivery"].includes(config.template) || !config.orderEnabled ||
+    !config.business.minimumOrderValue || config.business.freeDeliveryThreshold <= config.business.minimumOrderValue ||
+    !firstProduct || firstProduct.price >= config.business.minimumOrderValue ||
+    firstProduct.price + secondProduct.price >= config.business.freeDeliveryThreshold,
+  "This food demo does not configure order thresholds with suitable products.");
   await page.goto("/order/" + encodeURIComponent(config.slug));
-  const fries = page.locator(".food-product-card").filter({ hasText: "Crispy Fries" });
-  const burger = page.locator(".food-product-card").filter({ hasText: "Classic Smash Burger" });
-  await fries.getByRole("button", { name: /add to order/i }).click();
+  const firstCard = page.locator(".food-product-card").filter({ hasText: firstProduct.name });
+  const secondCard = page.locator(".food-product-card").filter({ hasText: secondProduct.name });
+  await firstCard.getByRole("button", { name: /add to order/i }).click();
   const panel = page.locator(".food-order-panel");
   await expect(panel).toContainText(/Minimum order:/i);
   await expect(panel.locator(".food-submit-order")).toBeDisabled();
@@ -218,21 +244,23 @@ test("generated food checkout applies minimum order, delivery fee and free deliv
   // the next item, then it reopens so the totals remain observable.
   const closeMobilePanel = panel.getByRole("button", { name: "Close order panel" });
   if (await closeMobilePanel.isVisible()) await closeMobilePanel.click();
-  await burger.getByRole("button", { name: /add to order/i }).click();
+  await secondCard.getByRole("button", { name: /add to order/i }).click();
   await expect(panel).not.toContainText(/Minimum order:/i);
   const deliveryRow = panel.locator(".food-totals > div").filter({ hasText: "Delivery fee" });
-  await expect(deliveryRow).toContainText(/100/);
+  await expect(deliveryRow).toContainText(String(config.business.deliveryFee));
 
   if (await closeMobilePanel.isVisible()) await closeMobilePanel.click();
-  await burger.getByRole("button", { name: /add to order/i }).click();
+  await secondCard.getByRole("button", { name: /add to order/i }).click();
   await expect(panel).toContainText("Free delivery threshold reached.");
   await expect(deliveryRow).toContainText("Free");
 });
 
 test("generated food pickup-only item disables delivery", async ({ page }) => {
-  test.skip(config.slug !== "foodie-kitchen-demo", "Configured food pickup-only demo.");
+  test.skip(!["cafe", "restaurant", "foodDelivery"].includes(config.template) || !config.orderEnabled, "Food pickup-only regression flow.");
+  const pickupOnlyProduct = config.products.find((item) => item.deliveryEligible === false);
+  test.skip(!pickupOnlyProduct, "No pickup-only food item is configured.");
   await page.goto("/order/" + encodeURIComponent(config.slug));
-  const pickupOnly = page.locator(".food-product-card").filter({ hasText: "Grilled Chicken Wrap" });
+  const pickupOnly = page.locator(".food-product-card").filter({ hasText: pickupOnlyProduct.name });
   await expect(pickupOnly).toContainText("Pickup only");
   await pickupOnly.getByRole("button", { name: /add to order/i }).click();
   const panel = page.locator(".food-order-panel");
@@ -241,7 +269,7 @@ test("generated food pickup-only item disables delivery", async ({ page }) => {
   await expect(panel.getByLabel(/delivery address/i)).toHaveCount(0);
 });
 
-test("generated homepage follows its niche art direction and captures a visual regression screenshot", async ({ page }, testInfo) => {
+test("generated homepage follows its niche art direction and captures screenshot evidence", async ({ page }, testInfo) => {
   const response = await page.goto("/");
   expect(response?.ok()).toBeTruthy();
   const site = page.locator("main.client-project.client-project-" + config.template);

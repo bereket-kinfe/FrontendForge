@@ -45,11 +45,13 @@ npm run audit:client -- client-projects/<slug>  # audit one client folder
 npm run verify:demo-clients # verify all twelve branded demo websites
 npm run test:e2e              # master furniture/admin browser tests (Chromium desktop + mobile)
 npm run test:clients:e2e       # desktop + mobile browser QA for all generated clients
+npm run test:clients:e2e -- --template cafe # targeted starter QA
 npm run package:client -- <slug> # audit-checked handover for one client
 npm run package:all             # audit-checked handovers for every client
 npm run release:client -- <slug> # audit, production build and package one client
 npm run release:all             # release all client projects sequentially
 npm run build                   # production compile
+npm run upgrade:client-runtime -- <slug> # safely update a generated client's managed editor
 ```
 
 ## Scope and production boundaries
@@ -66,7 +68,7 @@ Every generated client includes a local-only editor at `/studio`. Start that cli
 
 ## Browser tests and release handover
 
-Install optional Playwright tooling with `npm run install:e2e`. Run `npm run test:clients:e2e` from the master project to test every client in desktop and mobile Chromium viewports. You can also run `npm run test:e2e` inside a client folder. `npm run release:client -- <slug>` runs the client audit, production build, and creates a secret-free ZIP under `client-deliverables/`. `npm run package:all` creates separate audit-checked handover ZIPs for every client without claiming a production build has passed.
+Install optional Playwright tooling with `npm run install:e2e`. Run `npm run test:clients:e2e -- --demo` from the master project to test the registered demos in desktop and mobile Chromium viewports; use `--template cafe` or `--client machi-coffee-demo` for a focused run. Demo data is maintained in `scripts/demo-registry.mjs` and reused by generation, verification, builds, browser tests and CI. Each generated project has its own lockfile and receives an independent `npm ci` before production builds. You can also run `npm ci` and `npm run test:e2e` inside a client folder. `npm run release:client -- <slug>` runs the client audit, production build, and creates a secret-free ZIP under `client-deliverables/`. `npm run package:all` creates separate audit-checked handover ZIPs for every client without claiming a production build has passed.
 
 ## Documentation
 
@@ -87,10 +89,10 @@ npm run build:clients
 npm run install:e2e
 npx playwright install chromium
 npm run test:e2e
-npm run test:clients:e2e
+npm run test:clients:e2e -- --demo
 ```
 
-The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same checks after push and pull request. `npm run build:clients` runs a production build for every generated project; all twelve client projects must be present first (`npm run generate:demo-clients`). `npm run test:all` includes the structure check, SQL migration structure check, all unit/generator tests and six client audits.
+The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same checks after push and pull request. Manual runs can target one starter using the `demo_template` input. `npm run build:clients -- --demo` performs an isolated lockfile install and production build for every registered demo; use `--template <starter>` for a focused build. `npm run test:all` includes the structure check, SQL migration structure check, all unit/generator tests and registered client audits.
 
 Set `NEXT_PUBLIC_SITE_URL` for canonical metadata and sitemap generation. Server-side Supabase keys belong only in `.env.local` or the deployment provider's secret environment; never commit service-role credentials.
 

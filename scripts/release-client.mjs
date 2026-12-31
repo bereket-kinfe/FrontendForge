@@ -18,6 +18,7 @@ function run(label, args, cwd) {
     process.exit(result.status || 1);
   }
 }
+run("Install isolated client dependencies", ["ci", "--prefer-offline", "--no-audit", "--no-fund"], target);
 run("Client pre-flight audit", ["run", "audit:client"], target);
 run("Production build", ["run", "build"], target);
 const pack = spawnSync(process.execPath, [path.join(root, "scripts", "package-client.mjs"), slug], { cwd: root, stdio: "inherit", windowsHide: true, env: { ...process.env, FRONTENDFORGE_BUILD_VERIFIED: "1" } });

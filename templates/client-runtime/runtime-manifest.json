@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "files": [
+    "src/app/studio/page.js",
+    "src/app/api/client-config/route.js",
+    "src/app/api/client-assets/route.js",
+    "src/components/client/ClientConfigEditor.js",
+    "src/components/client/ClientConfigEditor.css",
+    "src/lib/client-config.mjs",
+    "src/lib/client-config-validation.mjs"
+  ]
+}

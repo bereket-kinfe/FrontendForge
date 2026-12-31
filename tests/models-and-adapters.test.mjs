@@ -141,6 +141,12 @@ test("client copier excludes internal Studio routes (forge, docs, components) fr
     await fs.mkdir(path.join(master, "src", "app", "components"), { recursive: true });
     await fs.mkdir(path.join(master, "src", "app", "api", "forge"), { recursive: true });
     await fs.writeFile(path.join(master, "package.json"), JSON.stringify({ name: "frontendforge", version: "2.6.0" }));
+    await fs.writeFile(path.join(master, "package-lock.json"), JSON.stringify({
+      name: "frontendforge",
+      version: "2.6.0",
+      lockfileVersion: 3,
+      packages: { "": { name: "frontendforge", version: "2.6.0" } }
+    }));
     await fs.writeFile(path.join(master, "src", "app", "page.js"), "export default function Master() {}");
     await fs.writeFile(path.join(master, "src", "app", "layout.js"), "export default function Layout({ children }) { return children; }");
 

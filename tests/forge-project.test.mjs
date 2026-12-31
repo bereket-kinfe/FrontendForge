@@ -116,6 +116,7 @@ test("client copier creates a separate project, applies the homepage and exclude
     await fs.mkdir(path.join(master, ".git"), { recursive: true });
     await fs.mkdir(path.join(master, "client-projects", "old-client"), { recursive: true });
     await fs.writeFile(path.join(master, "package.json"), JSON.stringify({ name: "frontendforge", version: "2.4.0" }));
+    await fs.writeFile(path.join(master, "package-lock.json"), JSON.stringify({ name: "frontendforge", version: "2.4.0", lockfileVersion: 3, packages: { "": { name: "frontendforge", version: "2.4.0" } } }));
     await fs.writeFile(path.join(master, ".env.local"), "PRIVATE=do-not-copy");
     await fs.writeFile(path.join(master, ".env.example"), "PUBLIC_PLACEHOLDER=");
     await fs.writeFile(path.join(master, "node_modules", "example", "module.js"), "module.exports = true");
@@ -149,6 +150,10 @@ test("client copier creates a separate project, applies the homepage and exclude
     assert.match(await fs.readFile(path.join(createdPath, "src", "app", "page.js"), "utf8"), /ClientProjectHome/);
     assert.match(await fs.readFile(path.join(createdPath, "src", "app", "page.js"), "utf8"), /readClientConfig/);
     assert.ok(await fs.stat(path.join(createdPath, "src", "app", "studio", "page.js")));
+    const runtimeState = JSON.parse(await fs.readFile(path.join(createdPath, "frontendforge-runtime.json"), "utf8"));
+    assert.equal(runtimeState.version, "1.0.0");
+    assert.ok(Object.keys(runtimeState.files).length > 0);
+    await assert.rejects(fs.access(path.join(createdPath, "runtime-manifest.json")));
     assert.ok(await fs.stat(path.join(createdPath, "src", "app", "api", "client-config", "route.js")));
     assert.ok(await fs.stat(path.join(createdPath, "src", "components", "client", "ClientConfigEditor.js")));
     assert.ok(await fs.stat(path.join(createdPath, "playwright.config.mjs")));
@@ -166,6 +171,8 @@ test("client copier creates a separate project, applies the homepage and exclude
     assert.equal(await fs.readFile(path.join(createdPath, "docs", "DATABASE-SETUP.md"), "utf8"), "Client database setup guide");
     assert.ok(await fs.stat(path.join(createdPath, "supabase", "migrations", "0001_store_platform.sql")));
     assert.ok(await fs.stat(path.join(createdPath, "supabase", "migrations", "0002_order_permissions.sql")));
+    const clientLock = JSON.parse(await fs.readFile(path.join(createdPath, "package-lock.json"), "utf8"));
+    assert.equal(clientLock.name, "client-machi-coffee");
     const clientEnv = await fs.readFile(path.join(createdPath, ".env.client.example"), "utf8");
     assert.match(clientEnv, /SUPABASE_URL=/);
     assert.match(clientEnv, /SUPABASE_ANON_KEY=/);

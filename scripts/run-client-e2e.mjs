@@ -2,28 +2,64 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { parseDemoSelection, selectDemoClients } from "./demo-registry.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectsRoot = path.join(root, "client-projects");
-const cli = path.join(root, "node_modules", "@playwright", "test", "cli.js");
-try { await fs.access(cli); } catch {
-  console.error("Playwright is not installed. Run: npm run install:e2e");
+let selection;
+try {
+  selection = parseDemoSelection(process.argv.slice(2));
+} catch (error) {
+  console.error(error.message);
   process.exit(2);
 }
 const entries = (await fs.readdir(projectsRoot, { withFileTypes: true })).filter((entry) => entry.isDirectory());
-const slugs = process.argv.slice(2).length ? process.argv.slice(2) : entries.map((entry) => entry.name);
+let slugs = entries.map((entry) => entry.name);
+if (selection.demo) {
+  try {
+    slugs = selectDemoClients(selection).map((client) => client.slug);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
+} else if (selection.slugs.length) {
+  slugs = selection.slugs;
+}
+if (slugs.some((slug) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) {
+  console.error("Client slugs must contain only lowercase letters, numbers and hyphens.");
+  process.exit(2);
+}
 let failures = 0;
 for (const [index, slug] of slugs.entries()) {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-    console.error(`Invalid client slug: ${slug}`); failures++; continue;
-  }
   const projectDir = path.join(projectsRoot, slug);
-  try { await fs.access(path.join(projectDir, "src", "config", "client-project.json")); }
+  const packageLock = path.join(projectDir, "package-lock.json");
+  const clientConfig = path.join(projectDir, "playwright.config.mjs");
+  try {
+    await fs.access(path.join(projectDir, "src", "config", "client-project.json"));
+    await fs.access(packageLock);
+    await fs.access(clientConfig);
+  }
   catch { console.error(`Client project not found: ${slug}`); failures++; continue; }
+  const cli = path.join(projectDir, "node_modules", "@playwright", "test", "cli.js");
+  try { await fs.access(cli); }
+  catch {
+    console.log(`\n=== Install isolated dependencies: ${slug} ===`);
+    const install = spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", ["ci", "--prefer-offline", "--no-audit", "--no-fund"], {
+      cwd: projectDir,
+      stdio: "inherit",
+      windowsHide: true,
+      shell: process.platform === "win32"
+    });
+    if (install.status !== 0) {
+      console.error(`Dependency installation failed for ${slug}.`);
+      failures++;
+      continue;
+    }
+  }
   const port = String(3190 + index);
   console.log(`\n=== Browser QA: ${slug} (port ${port}) ===`);
-  const result = spawnSync(process.execPath, [cli, "test", "--config", path.join(root, "playwright.config.mjs")], {
-    cwd: root,
+  const result = spawnSync(process.execPath, [cli, "test", "--config", clientConfig], {
+    cwd: projectDir,
     env: { ...process.env, CLIENT_PROJECT_DIR: projectDir, CLIENT_TEST_PORT: port },
     stdio: "inherit",
     windowsHide: true
