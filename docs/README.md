@@ -16,6 +16,7 @@ Use this index to find the right guide without searching through a flat list of 
 
 ## Architecture
 - [Project structure](architecture/PROJECT-STRUCTURE.md) — where code belongs.
+- [Business logic and domain rules](architecture/BUSINESS-LOGIC.md) — actors, project generation, catalog, orders, inventory, payments and release gates.
 - [Universal white-label engine](architecture/UNIVERSAL-WHITE-LABEL-ENGINE.md) — configuration and generation flow.
 - [Performance](architecture/PERFORMANCE.md) and [image sources](architecture/IMAGE-SOURCES.md).
 
